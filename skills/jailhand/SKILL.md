@@ -49,11 +49,13 @@ tree. Each run has a name; write `.jailhand/NAME/brief.md` first.
 ```bash
 scripts/run.sh --explore NAME    # read-only: answers a question. Run many with & and wait.
 scripts/run.sh NAME              # implement: changes the work tree. One at a time.
+scripts/wait.sh NAME [NAME...]   # wait for background runs to end, print their outcomes
 scripts/outcome.py NAME          # print a run's outcome again
 ```
 
 `run.sh` prints the status, the usage and the subagent's final message. An implement run
-can take many minutes: start it in the background and go on with your own part.
+can take many minutes: start it in the background, go on with your own part, and collect
+it with `wait.sh`. Do not write your own wait loop.
 
 | Exit | Meaning |
 |---|---|
