@@ -83,3 +83,11 @@ Per trial, under `<jobs dir>/<time>/<task>__<id>/`:
   `num_turns`.
 - Arm 2: Freehand's own tokens are in `.jailhand/out.jsonl` inside the container, not in
   Claude's numbers. Report them separately.
+
+## Skill variants
+
+`skills/jailhand/SKILL.md` is the short skill: what the small model can and cannot do, and
+the commands. `evals/variants/jailhand-long/SKILL.md` is the earlier, prescriptive version
+(brief templates, when-to-delegate lists, a verify checklist). It uses the same scripts.
+To compare them, run arm 2 once per variant with `JAILHAND_SKILL_DIR` pointing at a
+directory that holds the variant's `SKILL.md` and a copy of `skills/jailhand/scripts`.
