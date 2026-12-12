@@ -19,4 +19,4 @@ PYTHONPATH="$repo/evals/pier" pier run -p "${DEEPSWE:?}/tasks" "${include[@]}" \
   --ae 'CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN}' \
   --ae 'JAILHAND_API_BASE=${JAILHAND_API_BASE}' --ae 'JAILHAND_MODEL=${JAILHAND_MODEL}' \
   --ae 'JAILHAND_API_KEY=${JAILHAND_API_KEY}' \
-  --timeout-multiplier 0.3 -e docker -n "${JAILHAND_EVAL_PARALLEL:-3}" -o "$jobs" -y
+  --agent-timeout-multiplier 0.3 -e docker -n "${JAILHAND_EVAL_PARALLEL:-3}" -o "$jobs" -y
