@@ -1,6 +1,6 @@
 ---
 name: jailhand
-description: Free subagents for coding work - a small local model in the Freehand harness, sandboxed with srt. They read code and answer questions about it (many in parallel), and they write code to a contract you give them. Use at the start of a coding task in a repository you have not read, and whenever there is code to write whose contract you can state, when jailhand is set up (`~/.config/jailhand/srt.json` exists). Not for design decisions or anything that needs the network or credentials.
+description: Free subagents for coding work - a small local model in the Freehand harness, sandboxed with srt. They read code and answer questions about it (many in parallel), and they write code to acceptance criteria you define, and fix it after your review. Use at the start of a coding task in a repository you have not read, and whenever there is code to write whose acceptance criteria you can state, when jailhand is set up (`~/.config/jailhand/srt.json` exists). Not for design decisions or anything that needs the network or credentials.
 ---
 
 # jailhand
@@ -14,9 +14,11 @@ code and to turns; both can be handed over.
 - **Read code and report.** Give it a focused question about the repository and it comes
   back in under a minute with a short answer and `path:line` references. Several questions
   run at the same time.
-- **Write code to a contract.** From a clear specification it writes a complete module, a
-  test suite, or even a whole small program in one run, and iterates against a check
-  command until it passes.
+- **Write code to acceptance criteria.** Tell it what must be true when it is finished -
+  the behaviour, and the command that proves it - and it writes a complete module, a test
+  suite, or even a whole small program in one run, working until the check passes.
+- **Fix what you find.** You review its code anyway. Send your review findings back as
+  the brief of another run; a fix run is as free as the first one.
 - **Shovel work.** Boilerplate, plumbing, adapters, documentation, a mechanical change
   with a stated rule.
 
@@ -30,10 +32,14 @@ code and to turns; both can be handed over.
   before you decide on them. Changed code is a pull request: read the diff and run the
   check yourself.
 
-So you design the contract and it does the volume. The best brief for code is a contract
-written in the tree: a stub with the signatures, types and docstrings, and a test that
-pins the behaviour. Then the brief is a few lines. If you cannot write the stub yet, the
-design is not finished.
+So you decide what "finished" means and it does the volume. A brief for code needs the
+acceptance criteria above all: what the code must do, and the check that passes when it
+does. Criteria written in the tree are the strongest kind: a test, or a stub with the
+signatures and docstrings. If you cannot state the acceptance criteria yet, the design is
+not finished.
+
+Your review is the quality gate, not the brief. A first run that is mostly right is a
+good result: list what is wrong and run it again.
 
 ## Running one
 
