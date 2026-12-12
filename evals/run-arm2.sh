@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Run the jailhand arm on the given DeepSWE tasks.
+#
+#   run-arm2.sh JOBS_DIR TASK [TASK...]
+#
+# Environment: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, JAILHAND_API_BASE,
+# JAILHAND_MODEL, JAILHAND_API_KEY, and DEEPSWE (path of the deep-swe clone).
+# The agent time limit is cut to 0.3 of the task's 3 hours, so a stuck trial ends.
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd)
+jobs=$1; shift
+include=()
+for t in "$@"; do include+=(-i "$t"); done
+PYTHONPATH="$repo/evals/pier" pier run -p "${DEEPSWE:?}/tasks" "${include[@]}" \
+  --agent-import-path jailhand_pier.agent:ClaudeCodeJailhand \
+  --environment-import-path jailhand_pier.env:JailhandDockerEnvironment \
+  -m "anthropic/${JAILHAND_EVAL_MODEL:-claude-opus-5-5}" --ak "reasoning_effort=${JAILHAND_EVAL_EFFORT:-medium}" \
+  --ak "append_system_prompt='Free jailhand subagents are available on this machine. Load the jailhand skill before you start a coding task.'" \
+  --ae 'CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN}' \
+  --ae 'JAILHAND_API_BASE=${JAILHAND_API_BASE}' --ae 'JAILHAND_MODEL=${JAILHAND_MODEL}' \
+  --ae 'JAILHAND_API_KEY=${JAILHAND_API_KEY}' \
+  --timeout-multiplier 0.3 -e docker -n "${JAILHAND_EVAL_PARALLEL:-3}" -o "$jobs" -y
