@@ -58,6 +58,12 @@ fi
 : > "$run/running"
 trap 'rm -f "$run/running"; $explore || rm -f "$lock"' EXIT
 
+# The subagent inherits this environment. Drop everything that looks like a credential,
+# except the small model's own key.
+for v in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | grep -iE 'token|api_?key|secret|passw|credential' | grep -vx JAILHAND_API_KEY); do
+  unset "$v"
+done
+
 ( cd "$cwd" && FREEHAND_HOME="$run/home" JAILHAND_PROMPT="$run/prompt.md" \
   timeout -k 10 "$limit" \
   srt -s "$conf/srt.json" -c 'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY -p - --json < "$JAILHAND_PROMPT"' \

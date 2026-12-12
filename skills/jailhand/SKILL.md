@@ -52,7 +52,8 @@ scripts/run.sh NAME              # implement: changes the work tree. One at a ti
 scripts/outcome.py NAME          # print a run's outcome again
 ```
 
-`run.sh` prints the status, the usage and the subagent's final message.
+`run.sh` prints the status, the usage and the subagent's final message. An implement run
+can take many minutes: start it in the background and go on with your own part.
 
 | Exit | Meaning |
 |---|---|
