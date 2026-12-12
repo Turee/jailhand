@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Print the outcome of a jailhand run from Freehand's event stream.
+
+    outcome.py [OUT_JSONL]      OUT_JSONL defaults to .jailhand/out.jsonl
+
+Prints the status, the usage and the subagent's summary. The status comes from the last
+`result` event, never from Freehand's exit code: Freehand also exits 0 when it stops on a
+turn limit, a cost limit or a refusal.
+
+Exit: 0 status done; 1 any other status, or no result event (the run was cut off).
+"""
+import json
+import os
+import sys
+
+path = sys.argv[1] if len(sys.argv) > 1 else ".jailhand/out.jsonl"
+err = os.path.join(os.path.dirname(path) or ".", "err.txt")
+
+if not os.path.exists(path):
+    print(f"status: no_run ({path} does not exist)")
+    sys.exit(1)
+
+result = None
+with open(path, errors="replace") as f:
+    for line in f:
+        if '"result"' not in line:
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "result":
+            result = event
+
+if result is None:
+    print("status: no_result (the run ended without a result event; files may have been changed)")
+    if os.path.exists(err):
+        tail = open(err, errors="replace").read().strip().splitlines()[-15:]
+        if tail:
+            print("last lines of " + err + ":")
+            print("\n".join("  " + line for line in tail))
+    sys.exit(1)
+
+status = result.get("status", "unknown")
+usage = result.get("usage") or {}
+print(f"status: {status}")
+print(
+    "usage: {model_calls} model calls, {tool_calls} tool calls, "
+    "{input_tokens} input tokens ({cached_tokens} cached), {output_tokens} output tokens".format(
+        **{k: usage.get(k, "?") for k in ("model_calls", "tool_calls", "input_tokens", "cached_tokens", "output_tokens")}
+    )
+)
+print("summary:")
+print((result.get("summary") or "(none)").strip())
+if status != "done":
+    print("\nThe subagent did not finish. Files may still have been changed.")
+sys.exit(0 if status == "done" else 1)

@@ -86,16 +86,17 @@ Rules for a good brief:
 
 ## 2. Run the subagent in the sandbox
 
-Run this in the work directory (the root of the git work tree you want changed):
+Two helper scripts are in this skill's directory (the base directory given when the skill
+loads), under `scripts/`. Run them from the work directory, the git work tree you want
+changed:
 
 ```bash
-mkdir -p .jailhand/home && { grep -qxF '.jailhand/' .git/info/exclude 2>/dev/null || echo '.jailhand/' >> .git/info/exclude; }
-( set -a; . ~/.config/jailhand/env; set +a
-  FREEHAND_HOME="$PWD/.jailhand/home" timeout -k 10 "${JAILHAND_TIMEOUT:-1800}" \
-    srt -s ~/.config/jailhand/srt.json -c 'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY -p - --json < .jailhand/brief.md' \
-    > .jailhand/out.jsonl 2> .jailhand/err.txt
-  echo "exit $?" )
+<skill dir>/scripts/run.sh            # brief: .jailhand/brief.md, or pass another path
 ```
+
+`run.sh` checks the setup, keeps `.jailhand/` out of git, runs Freehand on the brief under
+`srt` with the settings from the setup, and prints the outcome. It writes Freehand's
+events to `.jailhand/out.jsonl` and its errors to `.jailhand/err.txt`.
 
 The sandbox settings come from the setup: the subagent can write only in this directory
 and `/tmp`, can reach only the model endpoint, and cannot read the paths that hold
@@ -104,36 +105,32 @@ not delegate.
 
 Notes:
 
-- The command takes minutes. Run it in the background if your harness allows, and do other
+- The run takes minutes. Run it in the background if your harness allows, and do other
   work that does not touch the same files.
-- The default limit is 30 minutes (`JAILHAND_TIMEOUT`, seconds). Exit code 124 means the
-  limit was reached.
+- The default limit is 30 minutes; set `JAILHAND_TIMEOUT` (seconds) to change it.
 - If `srt` fails to start, the sandbox is not available: tell the user, and do the work
   yourself. Never run Freehand without `srt`.
-- Do not delegate two briefs at once in the same work directory.
+- One run at a time in a work directory. `run.sh` refuses a second one.
 
 ## 3. Read the outcome
 
-The exit code is **not** the outcome: Freehand also exits 0 when it stops on a turn limit,
-a cost limit or a refusal. Read the last `result` event:
+`run.sh` ends by printing the outcome. To print it again, or after a background run:
 
 ```bash
-python3 - <<'EOF'
-import json
-r = None
-for line in open(".jailhand/out.jsonl"):
-    try: e = json.loads(line)
-    except ValueError: continue
-    if e.get("type") == "result": r = e
-if r is None: print("NO RESULT: the run was cut off; see .jailhand/err.txt")
-else:
-    print("status:", r["status"]); print("usage:", r.get("usage")); print(r.get("summary", ""))
-EOF
+<skill dir>/scripts/outcome.py        # reads .jailhand/out.jsonl
 ```
 
-- `status: done` - the subagent says it finished. That is a claim, not a proof.
-- Any other status (`stopped_max_turns`, `stopped_max_cost`, `stopped_refusal`, `error`),
-  or no result - the work is incomplete. Files may still have been changed.
+It prints the status, the usage and the subagent's summary. Both scripts exit with:
+
+| Exit | Status | Meaning |
+|---|---|---|
+| 0 | `done` | The subagent says it finished. That is a claim, not a proof. |
+| 1 | `stopped_max_turns`, `stopped_max_cost`, `stopped_refusal`, `error`, `no_result` | The work is incomplete. Files may still have been changed. |
+| 2 | - | `run.sh` only: setup missing, no brief, not a git work tree, or a run already going. Nothing was run. |
+| 124 | `timeout` | `run.sh` only: the time limit was reached. Files may have been changed. |
+
+The status comes from Freehand's last `result` event, not from its exit code: Freehand
+also exits 0 when it stops on a turn limit, a cost limit or a refusal.
 
 ## 4. Verify, then keep or discard
 
