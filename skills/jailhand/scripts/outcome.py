@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print the outcome of a jailhand run from Freehand's event stream.
 
-    outcome.py [OUT_JSONL]      OUT_JSONL defaults to .jailhand/out.jsonl
+    outcome.py [NAME]           reads .jailhand/NAME/out.jsonl; NAME defaults to "task"
+    outcome.py PATH.jsonl       reads that file
 
 Prints the status, the usage and the subagent's summary. The status comes from the last
 `result` event, never from Freehand's exit code: Freehand also exits 0 when it stops on a
@@ -13,7 +14,12 @@ import json
 import os
 import sys
 
-path = sys.argv[1] if len(sys.argv) > 1 else ".jailhand/out.jsonl"
+arg = sys.argv[1] if len(sys.argv) > 1 else "task"
+if arg.endswith(".jsonl"):
+    path = arg
+else:
+    top = os.popen("git rev-parse --show-toplevel 2>/dev/null").read().strip() or "."
+    path = os.path.join(top, ".jailhand", arg, "out.jsonl")
 err = os.path.join(os.path.dirname(path) or ".", "err.txt")
 
 if not os.path.exists(path):
