@@ -11,6 +11,11 @@ tree=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "jailhand: $PWD is n
 [ $# -gt 0 ] || { echo "usage: wait.sh NAME [NAME...]" >&2; exit 2; }
 for n in "$@"; do [ -d "$tree/.jailhand/$n" ] || { echo "jailhand: no run named '$n'" >&2; exit 2; }; done
 for n in "$@"; do
+  # a run started a moment ago may not have its marker yet
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -e "$tree/.jailhand/$n/running" ] || [ -e "$tree/.jailhand/$n/out.jsonl" ] || { sleep 1; continue; }
+    break
+  done
   while [ -e "$tree/.jailhand/$n/running" ]; do sleep 2; done
 done
 rc=0
