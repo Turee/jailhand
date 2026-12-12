@@ -1,6 +1,6 @@
 ---
 name: jailhand
-description: Delegate a well-specified, module-level coding task to a cheap subagent - the Freehand harness on a small model - running in a sandbox (Anthropic's sandbox runtime, srt) that can write only the work directory and reach only the model endpoint. Use when you have a module, a file or a function family to implement whose interface, behaviour and test command you can write down completely, and `JAILHAND_API_BASE` is set. Do not use for exploration, design decisions, debugging with an unknown cause, or changes spread thinly over many files.
+description: Delegate a well-specified, module-level coding task to a cheap subagent - the Freehand harness on a small model - running in a sandbox (Anthropic's sandbox runtime, srt) that can write only the work directory and reach only the model endpoint. Use when you have a module, a file or a function family to implement whose interface, behaviour and test command you can write down completely, and jailhand is set up on the machine (`~/.config/jailhand/srt.json` exists). Do not use for exploration, design decisions, debugging with an unknown cause, or changes spread thinly over many files.
 ---
 
 # jailhand
@@ -31,19 +31,18 @@ A large task is usually: you read the code and design the change, you split it i
 modules, you delegate each module (one run per module, one after the other in the same
 tree), you integrate and fix what is left.
 
-## Before the first run
+## Setup
 
-Check the tools once, and stop with a clear message to the user if one is missing. Do not
-install them yourself unless the user asks.
+This skill needs the one-time setup done by the `jailhand-setup` skill. It is done when
+both files exist:
 
 ```bash
-for t in srt freehand bwrap socat python3; do command -v "$t" >/dev/null || echo "missing: $t"; done
-: "${JAILHAND_API_BASE:?set JAILHAND_API_BASE, e.g. http://host/v1}" "${JAILHAND_MODEL:?set JAILHAND_MODEL}" "${JAILHAND_API_KEY:?set JAILHAND_API_KEY}"
+ls ~/.config/jailhand/srt.json ~/.config/jailhand/env
 ```
 
-- `JAILHAND_API_BASE`: an OpenAI-compatible Chat Completions base URL, ending in `/v1`.
-- `JAILHAND_MODEL`: the model name at that endpoint.
-- `JAILHAND_API_KEY`: its key. Never write the key into a file, the brief or a commit.
+If one is missing, do not delegate: tell the user to run `jailhand-setup` (or run it when
+they ask), and do the work yourself meanwhile. Never write the sandbox settings ad hoc
+here.
 
 ## 1. Write the brief
 
@@ -87,42 +86,21 @@ Rules for a good brief:
 
 ## 2. Run the subagent in the sandbox
 
-Run this in the work directory (the root of the git work tree you want changed). It writes
-the sandbox settings, keeps `.jailhand/` out of git, and starts Freehand under `srt`.
+Run this in the work directory (the root of the git work tree you want changed):
 
 ```bash
-mkdir -p .jailhand/home && grep -qxF '.jailhand/' .git/info/exclude 2>/dev/null || echo '.jailhand/' >> .git/info/exclude
-host=$(python3 -c 'import os,urllib.parse as u; print(u.urlparse(os.environ["JAILHAND_API_BASE"]).hostname)')
-nested=$([ -f /.dockerenv ] && echo true || echo false)
-cat > .jailhand/srt.json <<EOF
-{
-  "network": { "allowedDomains": ["$host"], "deniedDomains": [] },
-  "filesystem": {
-    "denyRead": ["~/.ssh", "~/.gnupg", "~/.aws", "~/.netrc", "~/.config/gh", "~/.config/gcloud",
-                 "~/.claude/.credentials.json", "~/.claude.json", "~/.docker/config.json", "~/.npmrc", "~/.pypirc"],
-    "allowWrite": [".", "/tmp"],
-    "denyWrite": [".git/hooks", ".git/config"]
-  },
-  "enableWeakerNestedSandbox": $nested
-}
-EOF
-FREEHAND_HOME="$PWD/.jailhand/home" timeout -k 10 "${JAILHAND_TIMEOUT:-1800}" \
-  srt -s .jailhand/srt.json -c 'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY -p - --json < .jailhand/brief.md' \
-  > .jailhand/out.jsonl 2> .jailhand/err.txt
-echo "exit $?"
+mkdir -p .jailhand/home && { grep -qxF '.jailhand/' .git/info/exclude 2>/dev/null || echo '.jailhand/' >> .git/info/exclude; }
+( set -a; . ~/.config/jailhand/env; set +a
+  FREEHAND_HOME="$PWD/.jailhand/home" timeout -k 10 "${JAILHAND_TIMEOUT:-1800}" \
+    srt -s ~/.config/jailhand/srt.json -c 'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY -p - --json < .jailhand/brief.md' \
+    > .jailhand/out.jsonl 2> .jailhand/err.txt
+  echo "exit $?" )
 ```
 
-What the sandbox does:
-
-- **Writes** only in the work directory and `/tmp`. Git hooks and git config are read-only.
-- **Network** only to the model endpoint's host. Everything else is refused by a proxy.
-- **Reads** are open, so that toolchains and harness paths work. The `denyRead` list hides
-  paths that hold secrets. **Add every other path on this machine that holds a secret**
-  (key files, `.env` files outside the work tree, cloud or registry credentials) to
-  `denyRead` before the run. The subagent cannot send data anywhere but the model endpoint,
-  but it can copy what it reads into the work tree.
-- The key is visible to the subagent in its environment. Use a key that only reaches the
-  model endpoint.
+The sandbox settings come from the setup: the subagent can write only in this directory
+and `/tmp`, can reach only the model endpoint, and cannot read the paths that hold
+secrets. If this work tree itself holds a secret (a `.env` file, a key), move it out or do
+not delegate.
 
 Notes:
 
@@ -130,9 +108,8 @@ Notes:
   work that does not touch the same files.
 - The default limit is 30 minutes (`JAILHAND_TIMEOUT`, seconds). Exit code 124 means the
   limit was reached.
-- In a Docker container the container needs `seccomp=unconfined` for the sandbox to start.
-  If `srt` fails with "No permissions to create new namespace", the sandbox is not
-  available: tell the user, and do the work yourself. Never run Freehand without `srt`.
+- If `srt` fails to start, the sandbox is not available: tell the user, and do the work
+  yourself. Never run Freehand without `srt`.
 - Do not delegate two briefs at once in the same work directory.
 
 ## 3. Read the outcome
