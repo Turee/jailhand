@@ -2,7 +2,7 @@
 """Print the outcome of a jailhand run from Freehand's event stream.
 
     outcome.py [NAME]           reads .jailhand/NAME/out.jsonl; NAME defaults to "task"
-    outcome.py PATH.jsonl       reads that file
+    outcome.py DIR/out.jsonl    reads that file (any argument with a slash is a path)
 
 Prints the status, the usage and the subagent's summary. The status comes from the last
 `result` event, never from Freehand's exit code: Freehand also exits 0 when it stops on a
@@ -15,12 +15,21 @@ import os
 import sys
 
 arg = sys.argv[1] if len(sys.argv) > 1 else "task"
-if arg.endswith(".jsonl"):
+if "/" in arg:
     path = arg
 else:
     top = os.popen("git rev-parse --show-toplevel 2>/dev/null").read().strip() or "."
     path = os.path.join(top, ".jailhand", arg, "out.jsonl")
-err = os.path.join(os.path.dirname(path) or ".", "err.txt")
+run_dir = os.path.dirname(path) or "."
+err = os.path.join(run_dir, "err.txt")
+
+
+def exit_code():
+    try:
+        return open(os.path.join(run_dir, "exit")).read().strip()
+    except OSError:
+        return ""
+
 
 if not os.path.exists(path):
     print(f"status: no_run ({path} does not exist)")
@@ -39,7 +48,10 @@ with open(path, errors="replace") as f:
             result = event
 
 if result is None:
-    print("status: no_result (the run ended without a result event; files may have been changed)")
+    if exit_code() == "124":
+        print("status: timeout (the time limit was reached; files may have been changed)")
+    else:
+        print("status: no_result (the run ended without a result event; files may have been changed)")
     if os.path.exists(err):
         tail = open(err, errors="replace").read().strip().splitlines()[-15:]
         if tail:

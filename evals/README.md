@@ -70,8 +70,8 @@ What the two classes add:
   default seccomp profile stops bubblewrap from creating namespaces. This weakens the
   container boundary for arm 2; it is an eval setting, not a recommendation.
 
-Not yet run: arm 2 as written here. A jailed Freehand run did reach the model endpoint from
-inside a Pier trial with an earlier version of these classes.
+`evals/run-arm2.sh JOBS_DIR TASK...` wraps this command, and `evals/analyze.py JOBS_DIR...`
+prints one line per trial with the grade, tokens, cost and the number of jailhand runs.
 
 ## Reading results
 
@@ -81,7 +81,7 @@ Per trial, under `<jobs dir>/<time>/<task>__<id>/`:
 - `agent/claude-code.txt`: Claude Code's event stream. The `result` event has
   `total_cost_usd`, `usage` (output, cache-write, cache-read and uncached input tokens) and
   `num_turns`.
-- Arm 2: Freehand's own tokens are in `.jailhand/out.jsonl` inside the container, not in
+- Arm 2: Freehand's own tokens are in `.jailhand/NAME/out.jsonl` inside the container, not in
   Claude's numbers. Report them separately.
 
 ## Skill variants

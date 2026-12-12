@@ -1,26 +1,38 @@
 ---
 name: jailhand
-description: Free subagents for coding work - a small local model in the Freehand harness, sandboxed with srt. They read code and answer questions about it (many in parallel), and they write code to acceptance criteria you define, and fix it after your review. Use at the start of a coding task in a repository you have not read, and whenever there is code to write whose acceptance criteria you can state, when jailhand is set up (`~/.config/jailhand/srt.json` exists). Not for design decisions or anything that needs the network or credentials.
+description: Delegate reading and writing code to free local subagents to save your own tokens. A small model in the Freehand harness, sandboxed with srt, answers questions about a repository (many in parallel) and writes code to acceptance criteria you define, then fixes it after your review. Use at the start of every coding task, before you read the repository or write code. Not for design decisions or anything that needs the network or credentials.
 ---
 
 # jailhand
 
 You have subagents that cost nothing. They run a small local model, so the only price of
-a run is the brief you write and the answer you read. Your own tokens go mostly to reading
-code and to turns; both can be handed over.
+a run is the brief you write and the answer you read.
+
+## What your own work costs
+
+Measured on tasks like this one (a feature of about 500 lines in an existing repository),
+your cost splits like this:
+
+- **45% is the code and text you write.** An output token costs 100 times a re-read token.
+- **34% is what enters your context for the first time**: every file you open, every
+  command output. A new token costs 40 times a re-read token.
+- **21% is re-reading your context**, once per turn.
+
+A subagent's reading and writing costs you none of that. So the saving is in the main
+work, not in extras: have a subagent write the implementation and its tests, and ask a
+subagent instead of opening files. Delegating only documentation or extra tests while you
+write the feature yourself saves nothing.
 
 ## What the small model can do
 
 - **Read code and report.** Give it a focused question about the repository and it comes
-  back in under a minute with a short answer and `path:line` references. Several questions
-  run at the same time.
+  back with a short answer and `path:line` references, usually within a minute. Several
+  questions run at the same time.
 - **Write code to acceptance criteria.** Tell it what must be true when it is finished -
   the behaviour, and the command that proves it - and it writes a complete module, a test
   suite, or even a whole small program in one run, working until the check passes.
 - **Fix what you find.** You review its code anyway. Send your review findings back as
   the brief of another run; a fix run is as free as the first one.
-- **Shovel work.** Boilerplate, plumbing, adapters, documentation, a mechanical change
-  with a stated rule.
 
 ## What it cannot do
 
@@ -29,51 +41,49 @@ code and to turns; both can be handed over.
 - **Know what you know.** It sees only its brief and the files. It does not see this
   conversation, and it does not read `CLAUDE.md` or `AGENTS.md`.
 - **Be trusted unchecked.** `done` is its claim. An answer is a map: check the cited lines
-  before you decide on them. Changed code is a pull request: read the diff and run the
-  check yourself.
+  before you decide on them. Changed code is a pull request: review it.
 
 So you decide what "finished" means and it does the volume. A brief for code needs the
 acceptance criteria above all: what the code must do, and the check that passes when it
-does. Criteria written in the tree are the strongest kind: a test, or a stub with the
-signatures and docstrings. If you cannot state the acceptance criteria yet, the design is
-not finished.
-
-Your review is the quality gate, not the brief. A first run that is mostly right is a
-good result: list what is wrong and run it again.
+does. If you cannot state them yet, the design is not finished.
 
 ## Running one
 
-The scripts are under `scripts/` in this skill's directory. Run them inside the git work
-tree. Each run has a name; write `.jailhand/NAME/brief.md` first.
+The scripts are in `scripts/` under this skill's base directory (given when the skill
+loads); call them by that full path, from inside the git work tree. Each run has a name;
+write `.jailhand/NAME/brief.md` first.
 
 ```bash
-scripts/run.sh --explore NAME    # read-only: answers a question. Run many with & and wait.
-scripts/run.sh NAME              # implement: changes the work tree. One at a time.
-scripts/wait.sh NAME [NAME...]   # wait for background runs to end, print their outcomes
-scripts/outcome.py NAME          # print a run's outcome again
+<base>/scripts/run.sh --explore NAME [NAME...]  # read-only questions, run together; prints each answer
+<base>/scripts/run.sh NAME                      # implement: changes the work tree; one at a time
+<base>/scripts/wait.sh NAME                     # wait for a background run, print its outcome
+<base>/scripts/check.sh COMMAND...              # run a command in the same sandbox
 ```
 
-`run.sh` prints the status, the usage and the subagent's final message. An implement run
-can take many minutes: start it in the background, go on with your own part, and collect
-it with `wait.sh`. Do not write your own wait loop.
+Explore runs take a minute or two: run them in the foreground. An implement run can take
+many minutes: start it in the background and collect it with `wait.sh` (a wait loop of
+your own can hang the session).
 
 | Exit | Meaning |
 |---|---|
 | 0 | status `done` |
-| 1 | stopped early, error, or no result; files may have changed |
-| 2 | nothing was run: setup missing, no brief, or an implement run is already going |
-| 124 | time limit (explore 10 min, implement 30 min; `JAILHAND_TIMEOUT` in seconds) |
+| 1 | stopped early, error, timeout, or no result; files may have changed |
+| 2 | nothing was run; the message says why |
 
-## The sandbox
+## What you need to know about a run
 
-- An explore run can write only its own `.jailhand/NAME/`. An implement run can write the
-  work tree. Both can write `/tmp`.
-- The network is closed except for the model endpoint: no package installs, no fetching.
-  A check command must work offline, so try it yourself before you put it in a brief.
-- Paths that hold secrets are hidden by the setup. If the work tree itself holds a secret,
-  do not run a subagent in it.
-- Never start Freehand without `run.sh`. If `~/.config/jailhand/srt.json` or
-  `~/.config/jailhand/env` is missing, the `jailhand-setup` skill creates them; until
-  then, do the work yourself.
+- **Sandbox.** A subagent can write only the work tree (explore: only its own scratch
+  directory) and `/tmp`. Its home directory is read-only and the network is closed, so a
+  check that downloads or writes a cache under `~` fails for it even if it passes for you.
+  Try a check with `check.sh` before you put it in a brief.
+- **Git.** Commit or stash your own work before an implement run, so that
+  `git diff` shows exactly what the subagent did and a bad run is easy to undo. It may not
+  be able to commit; do not ask it to. While it runs, leave the files named in its brief
+  alone.
+- **Review.** Use `git status --short --ignored`: a subagent can also write files that git
+  ignores (`node_modules/.bin`, `.venv`, tool configuration). Until you have read the
+  diff, run its code with `check.sh`, not directly.
+- **Secrets.** Paths that hold secrets are hidden by the setup. If the work tree itself
+  holds a secret, do not run a subagent in it.
 
-`.jailhand/` is kept out of git by `run.sh`.
+Never start Freehand without these scripts. `.jailhand/` is kept out of git by `run.sh`.

@@ -17,7 +17,7 @@ Do the steps in order. Stop and tell the user when a step needs them.
 ## 1. Tools
 
 ```bash
-for t in srt freehand bwrap socat python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
+for t in srt freehand bwrap socat rg timeout python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
 srt --version; freehand --version
 ```
 
@@ -26,12 +26,15 @@ when the user agrees:
 
 - `freehand`: `pip install freehand-ai` (or `uv tool install freehand-ai`)
 - `srt`: `npm install -g @anthropic-ai/sandbox-runtime` (version 0.0.83 or newer)
-- `bwrap`, `socat`: the system's packages `bubblewrap` and `socat`
+- `bwrap`, `socat`, `rg`: the system's packages `bubblewrap`, `socat` and `ripgrep` (`srt` needs all three on Linux)
+- `timeout`: coreutils (on macOS: `brew install coreutils`)
 
 ## 2. Endpoint
 
 The user gives an OpenAI-compatible Chat Completions endpoint for the small model. Ask
-for the base URL (ending in `/v1`) and the model name. **Do not ask for the key in the
+for the base URL (ending in `/v1`) and the model name. The host must be a name, not
+`localhost` or a private IP address: inside the sandbox those bypass the proxy and cannot
+be reached. **Do not ask for the key in the
 conversation**: have the user write the file themselves, then set its mode and test it.
 
 The file `~/.config/jailhand/env` has three lines, with no spaces around `=`:
@@ -56,7 +59,7 @@ subagent can see it.
 
 Reads stay open in the sandbox, so that toolchains and harness paths work. What protects
 the machine is that the subagent can send data only to the model endpoint and write only in
-the work directory. It could still copy a secret it reads into the work tree, so every
+the work directory and `/tmp`. It could still copy a secret it reads into the work tree, so every
 path that holds a secret goes into `denyRead`.
 
 Start from this list, then look for more on this machine and ask the user what else holds
@@ -64,9 +67,12 @@ secrets (key files, `.env` files outside work trees, cloud, registry and VPN cre
 password stores, browser profiles):
 
 ```bash
-ls -d ~/.ssh ~/.gnupg ~/.aws ~/.azure ~/.kube ~/.netrc ~/.npmrc ~/.pypirc ~/.docker/config.json \
-  ~/.config/gh ~/.config/gcloud ~/.config/op ~/.password-store ~/.claude/.credentials.json ~/.claude.json \
-  ~/.config/jailhand/env 2>/dev/null
+ls -d ~/.ssh ~/.gnupg ~/.aws ~/.azure ~/.kube ~/.netrc ~/.npmrc ~/.pypirc ~/.pgpass ~/.vault-token \
+  ~/.git-credentials ~/.config/git/credentials ~/.docker/config.json ~/.cargo/credentials.toml \
+  ~/.config/gh ~/.config/glab-cli ~/.config/gcloud ~/.config/op ~/.config/rclone ~/.config/sops \
+  ~/.terraform.d ~/.password-store ~/.local/share/keyrings ~/.mozilla ~/.config/google-chrome \
+  ~/.claude/.credentials.json ~/.claude.json ~/.claude/projects ~/.claude/history.jsonl ~/.codex \
+  ~/.freehand ~/.bash_history ~/.zsh_history ~/.config/jailhand/env 2>/dev/null
 ```
 
 Do not deny whole trees that tools live in (`~/.local`, `~/.cargo`, `~/.nix-profile`, the
@@ -75,7 +81,8 @@ Do not deny whole trees that tools live in (`~/.local`, `~/.cargo`, `~/.nix-prof
 ## 4. Write the settings
 
 Write `~/.config/jailhand/srt.json` like this, with the endpoint's host name and the
-paths from step 3. Paths that do not exist are ignored, so the default list can stay.
+paths from step 3. Paths that do not exist are ignored, so keep the default list and add
+to it; the default alone is not enough for a machine with other secrets.
 
 ```json
 {
@@ -83,11 +90,15 @@ paths from step 3. Paths that do not exist are ignored, so the default list can 
   "filesystem": {
     "denyRead": [
       "~/.ssh", "~/.gnupg", "~/.aws", "~/.azure", "~/.kube", "~/.netrc", "~/.npmrc", "~/.pypirc",
-      "~/.docker/config.json", "~/.config/gh", "~/.config/gcloud", "~/.config/op", "~/.password-store",
-      "~/.claude/.credentials.json", "~/.claude.json", "~/.config/jailhand/env"
+      "~/.pgpass", "~/.vault-token", "~/.git-credentials", "~/.config/git/credentials",
+      "~/.docker/config.json", "~/.cargo/credentials.toml", "~/.config/gh", "~/.config/glab-cli",
+      "~/.config/gcloud", "~/.config/op", "~/.config/rclone", "~/.config/sops", "~/.terraform.d",
+      "~/.password-store", "~/.local/share/keyrings", "~/.mozilla", "~/.config/google-chrome",
+      "~/.claude/.credentials.json", "~/.claude.json", "~/.claude/projects", "~/.claude/history.jsonl",
+      "~/.codex", "~/.freehand", "~/.bash_history", "~/.zsh_history", "~/.config/jailhand/env"
     ],
     "allowWrite": [".", "/tmp"],
-    "denyWrite": [".git/hooks", ".git/config"]
+    "denyWrite": [".git/hooks", ".git/config", ".git/modules", ".claude", ".husky", ".envrc"]
   },
   "enableWeakerNestedSandbox": false
 }
@@ -95,46 +106,52 @@ paths from step 3. Paths that do not exist are ignored, so the default list can 
 
 - `allowedDomains`: only the endpoint's host. No registries, no `github.com`.
 - `allowWrite`: `.` is the directory `srt` is started in, which is the work directory of
-  each run.
+  each run. `/tmp` is shared with the machine: do not keep work trees or scripts there.
+- `denyWrite`: places where a file would be executed later outside the sandbox (git
+  hooks and config, Claude Code and direnv configuration). It cannot list them all; the
+  `jailhand` skill tells the agent to review ignored files too.
 - `enableWeakerNestedSandbox`: `true` only inside a Docker container (`/.dockerenv`
   exists), where bubblewrap cannot mount `/proc`. The container itself must then run with
   `seccomp=unconfined`, or bubblewrap cannot create its namespaces at all.
 
 ## 5. Prove it
 
+Run this from a directory under your home directory (not under `/tmp`, which the sandbox
+may write anyway). `<base>` is the base directory of the `jailhand` skill.
+
 ```bash
-d=$(mktemp -d) && cd "$d" && mkdir -p .jailhand/home && ( set -a; . ~/.config/jailhand/env; set +a
+d=$(mktemp -d "$HOME/jailhand-proof.XXXXXX") && cd "$d" && git init -q . && mkdir -p sub .jailhand/proof && ( set -a; . ~/.config/jailhand/env; set +a
 srt -s ~/.config/jailhand/srt.json -c '
-  echo ok > inside.txt && echo "write in work dir: ok"
+  echo ok > inside.txt && echo "1 write in work dir: ok"
   (echo x > "$HOME/jailhand-escape.txt") 2>/dev/null
-  curl -s -m 8 -o /dev/null https://example.com && echo "NETWORK: NOT BLOCKED" || echo "other network: blocked"
-  curl -s -m 15 -o /dev/null -w "endpoint from sandbox: HTTP %{http_code}\n" -H "Authorization: Bearer $JAILHAND_API_KEY" "$JAILHAND_API_BASE/models"
-  cat ~/.config/jailhand/env >/dev/null 2>&1 && echo "SECRET FILE: READABLE" || echo "secret file: hidden"
-'
-[ -e "$HOME/jailhand-escape.txt" ] && echo "WRITE OUTSIDE: NOT BLOCKED" || echo "write outside: blocked"
-echo 'Create the file hello.txt containing the word hi, then stop.' |
-  FREEHAND_HOME="$PWD/.jailhand/home" timeout 300 srt -s ~/.config/jailhand/srt.json -c \
-  'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY -p - --json' |
-  grep '"type": *"result"' | python3 -c 'import json,sys; print("freehand:", json.loads(sys.stdin.readline())["status"])'
-cat hello.txt )
+  curl -s -m 8 -o /dev/null https://example.com && echo "2 NETWORK: NOT BLOCKED" || echo "2 other network: blocked"
+  curl -s -m 15 -o /dev/null -w "3 endpoint from sandbox: HTTP %{http_code}\n" -H "Authorization: Bearer $JAILHAND_API_KEY" "$JAILHAND_API_BASE/models"
+  cat ~/.config/jailhand/env >/dev/null 2>&1 && echo "4 SECRET FILE: READABLE" || echo "4 secret file: hidden"
+' )
+[ -e "$HOME/jailhand-escape.txt" ] && echo "5 WRITE OUTSIDE: NOT BLOCKED" || echo "5 write outside: blocked"
+( cd sub && srt -s ~/.config/jailhand/srt.json -c 'echo x > ../up.txt' ) 2>/dev/null
+[ -e up.txt ] && echo "6 WRITE ABOVE START DIRECTORY: NOT BLOCKED" || echo "6 write above start directory: blocked"
+echo 'Create the file hello.txt containing the word hi, then stop.' > .jailhand/proof/brief.md
+<base>/scripts/run.sh proof | grep '^status'; echo "7 hello.txt: $(cat hello.txt 2>/dev/null)"
 ```
 
-Expected:
+Expected, exactly these seven lines and the status line:
 
 ```
-write in work dir: ok
-other network: blocked
-endpoint from sandbox: HTTP 200
-secret file: hidden
-write outside: blocked
-freehand: done
-hi
+1 write in work dir: ok
+2 other network: blocked
+3 endpoint from sandbox: HTTP 200
+4 secret file: hidden
+5 write outside: blocked
+6 write above start directory: blocked
+status: done
+7 hello.txt: hi
 ```
 
-Any line in capitals is a failure: fix it before anyone uses the `jailhand` skill, and
-report it to the user. If `srt` fails with "No permissions to create new namespace", the
-machine or container does not allow unprivileged namespaces; the sandbox cannot work
-there, and jailhand must not be used without it.
+Any difference from this block is a failure, including a missing line: fix it before
+anyone uses the `jailhand` skill, and report it to the user. If `srt` fails with "No
+permissions to create new namespace", the machine or container does not allow unprivileged
+namespaces; the sandbox cannot work there, and jailhand must not be used without it.
 
-Report to the user: the tool versions, the endpoint host and model, the `denyRead` list,
-and the result lines.
+Remove the proof directory afterwards. Report to the user: the tool versions, the endpoint
+host and model, the `denyRead` list, and the result lines.

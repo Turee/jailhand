@@ -60,7 +60,7 @@ def _setup_install() -> str:
             "denyRead": ["~/.ssh", "~/.gnupg", "~/.aws", "~/.netrc", "~/.npmrc", "~/.pypirc",
                          "~/.config/gh", "~/.claude/.credentials.json", "~/.claude.json"],
             "allowWrite": [".", "/tmp"],
-            "denyWrite": [".git/hooks", ".git/config"],
+            "denyWrite": [".git/hooks", ".git/config", ".git/modules", ".claude", ".husky", ".envrc"],
         },
         "enableWeakerNestedSandbox": True,
     }
