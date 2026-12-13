@@ -5,7 +5,8 @@
 #
 # Environment: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, JAILHAND_API_BASE,
 # JAILHAND_MODEL, JAILHAND_API_KEY, and DEEPSWE (path of the deep-swe clone).
-# The agent time limit is cut to 0.3 of the task's 3 hours, so a stuck trial ends.
+# The agent time limit is cut to JAILHAND_EVAL_TIMEOUT_MULT (default 0.3) of the task's
+# 3 hours, so a stuck trial ends.
 set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 jobs=$1; shift
@@ -19,4 +20,4 @@ PYTHONPATH="$repo/evals/pier" pier run -p "${DEEPSWE:?}/tasks" "${include[@]}" \
   --ae 'CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN}' \
   --ae 'JAILHAND_API_BASE=${JAILHAND_API_BASE}' --ae 'JAILHAND_MODEL=${JAILHAND_MODEL}' \
   --ae 'JAILHAND_API_KEY=${JAILHAND_API_KEY}' \
-  --agent-timeout-multiplier 0.3 -e docker -n "${JAILHAND_EVAL_PARALLEL:-3}" -o "$jobs" -y
+  --agent-timeout-multiplier "${JAILHAND_EVAL_TIMEOUT_MULT:-0.3}" -e docker -n "${JAILHAND_EVAL_PARALLEL:-3}" -o "$jobs" -y
