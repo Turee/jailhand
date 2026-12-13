@@ -211,3 +211,32 @@ Limits: one run per task and arm, so a single pass or fail can be chance, and to
 the same prompt on the same three tasks ranged from 2.73 to 3.36. The skill text now
 quotes failures from these same tasks, so the ten tasks are no longer a clean test of it;
 a fresh set of tasks is needed to confirm the 35%.
+
+## Run 10: supervisor role, continued sessions, subagent skill (3638f49 / 4e00d4c)
+
+Changes since iteration 9: the skill says the agent's task is to delegate any task and
+review (the advice to write the hard core itself is gone); `run.sh --continue NAME`;
+every subagent gets `skills/jailhand/subagent/SKILL.md` and can stop with a `QUESTION:`.
+The standing line in the system prompt says to always load the skill and follow it.
+All ten tasks, one run each, agent time limit 90 minutes (was 54).
+
+| Task | Cost | Result | Minutes | Implement runs | Continued |
+|---|---|---|---|---|---|
+| cliffy | $0.72 | pass | 16 | 1 | 0 |
+| dateutil | $0.68 | pass 67/67 | 8 | 1 | 0 |
+| kcp-go | $0.61 | pass 30/30 | 31 | 1 | 0 |
+| kea | $1.02 | fail 2/12 | 27 | 1 | 1 |
+| onedump | $0.72 | fail 15/82 | 17 | 2 | 0 |
+| opa | $0.57 | pass | 14 | 1 | 1 |
+| skrub | $0.66 | pass | 44 | 1 | 0 |
+| testem | $0.91 | fail 80/90 | 43 | 3 | 0 |
+| valibot | $1.42 | pass | 19 | 3 | 1 |
+| vulture | $0.82 | pass | 14 | 1 | 1 |
+| **Total** | **$8.10** | **7/10** | 23.3 mean | | |
+
+Against the baseline ($17.54, 7/10) the cost is 54% lower; against iterations 8 and 9
+($11.41, 7/10) it is 29% lower. The passing set differs: dateutil passes for the first
+time, onedump fails again as in iteration 7 (the hidden `encryption` tests do not build
+against the subagent's package), kea and testem fail as in every run. No subagent asked a
+question, and no explore run was used. Four of ten trials continued a session for review
+findings.
