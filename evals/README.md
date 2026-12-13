@@ -17,7 +17,10 @@ uv tool install datacurve-pier          # 0.3.1 was used
 git clone https://github.com/datacurve-ai/deep-swe
 ```
 
-Docker must work for your user. Credentials come from the environment and are never
+Docker must work for your user. Every trial builds two images of 4 to 8 GB together;
+`run-arm2.sh` removes them when the trial has finished (`clean-images.sh`) and prunes the
+unused build cache at the end. Run `clean-images.sh JOBS_DIR` yourself after a run made
+with `pier run` directly. Credentials come from the environment and are never
 written to the repository:
 
 - `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`.

@@ -12,6 +12,10 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 jobs=$1; shift
 include=()
 for t in "$@"; do include+=(-i "$t"); done
+# Remove each trial's images when it has finished, and the build cache at the end.
+"$repo/evals/clean-images.sh" --watch "$jobs" &
+cleaner=$!
+trap 'kill "$cleaner" 2>/dev/null; "$repo/evals/clean-images.sh" "$jobs"; docker builder prune -f >/dev/null 2>&1' EXIT
 PYTHONPATH="$repo/evals/pier" pier run -p "${DEEPSWE:?}/tasks" "${include[@]}" \
   --agent-import-path jailhand_pier.agent:ClaudeCodeJailhand \
   --environment-import-path jailhand_pier.env:JailhandDockerEnvironment \
