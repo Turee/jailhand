@@ -55,20 +55,20 @@ write `.jailhand/NAME/brief.md` first.
 
 ```bash
 <base>/scripts/run.sh --explore NAME [NAME...]  # read-only questions, run together; prints each answer
-<base>/scripts/run.sh NAME                      # implement: changes the work tree; one at a time
-<base>/scripts/wait.sh NAME                     # wait for a background run, print its outcome
+<base>/scripts/run.sh NAME                      # implement: starts in the background, returns at once
+<base>/scripts/wait.sh NAME                     # waits up to 8 minutes for it; prints the outcome
 <base>/scripts/check.sh COMMAND...              # run a command in the same sandbox
 ```
 
-Explore runs take a minute or two: run them in the foreground. An implement run can take
-many minutes: start it in the background and collect it with `wait.sh` (a wait loop of
-your own can hang the session).
+Explore runs take a minute or two. An implement run can take many minutes: do your own
+part meanwhile, then call `wait.sh`, and call it again if it says the run is still going.
 
 | Exit | Meaning |
 |---|---|
-| 0 | status `done` |
+| 0 | `run.sh NAME`: started. Otherwise: status `done` |
 | 1 | stopped early, error, timeout, or no result; files may have changed |
 | 2 | nothing was run; the message says why |
+| 3 | `wait.sh`: still running, call it again |
 
 ## What you need to know about a run
 

@@ -15,6 +15,7 @@ reads 21%.
 |---|---|---|---|---|---|---|---|
 | baseline (no skill) | - | 4.05 | 1.21 | 1.51 | 6.77 | 3/3 | - |
 | 1 | 7239951 | 3.70 | 0.87 | 1.52 | 6.09 | 3/3 | 0 / 1 |
+| 2 | 1652d8c | 1.54 | 0.82 | 0.93 | 3.29 | 3/3 | 0 / 4 |
 
 ## Iteration 1: the short skill
 
@@ -23,3 +24,34 @@ the skill in every run and then wrote the feature itself. The only delegation wa
 implement run for website documentation pages in valibot. No explore runs. The lower total
 is within noise: opa did not delegate at all and still came out 28% cheaper than its
 baseline run.
+
+## Iteration 2: state what the agent's own work costs
+
+Added a section with the measured cost split (output 45%, new context 34%, re-reads 21%)
+and the sentence that the saving is in the main work: have a subagent write the
+implementation and its tests; delegating only extras saves nothing. The description now
+says to use the skill at the start of every coding task. (The same commit carries the
+review's script fixes.)
+
+Result: total 3.29 against 6.77 for the baseline, 51% lower, and all three tasks pass.
+Claude designed the change, wrote a long brief with exact types and behaviour, and handed
+the implementation and its tests to a subagent in every run (valibot: two runs). Its own
+output fell from 139k to 64k tokens over the three tasks and its new context from 261k
+to 156k. This is the first change that is larger than the noise and the same in all tasks.
+
+Per task (baseline -> iteration 2): turns 76 -> 36, 29 -> 25, 29 -> 25; agent minutes
+16.1 -> 17.5, 20.4 -> 3.8, 4.7 -> 12.8. Wall time did not improve: Claude waits for the
+subagent.
+
+Problems seen:
+
+- cliffy: Claude Code stopped the background subagent after 10 minutes ("[killed]"). The
+  work tree was nearly complete and Claude finished it, so the task passed, but a longer
+  job would have been lost. Fix for iteration 3: `run.sh NAME` starts the run detached in
+  its own session and returns; `wait.sh` waits at most 8 minutes and says to call again.
+- opa: `go` failed in the sandbox because srt sets `TMPDIR=/tmp/claude` and that directory
+  did not exist, and because the Go build cache is under the read-only home. Claude found
+  both with `check.sh` and put the environment variables into the brief. Fix: the scripts
+  create `/tmp/claude`.
+- cliffy: a `core.543` file was left in the work tree by the subagent run.
+- Still no explore runs.

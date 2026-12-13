@@ -12,6 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 1 ] || fail "usage: check.sh COMMAND [ARG...]"
 need_setup
 scrub_env
+mkdir -p /tmp/claude 2>/dev/null   # srt points TMPDIR here
 unset JAILHAND_API_KEY
 cmd=$(printf '%q ' "$@")
 exec srt -s "$conf/srt.json" -c "$cmd"
