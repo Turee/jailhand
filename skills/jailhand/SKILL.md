@@ -66,6 +66,8 @@ write `.jailhand/NAME/brief.md` first.
 
 Explore runs take a minute or two. An implement run can take many minutes: do your own
 part meanwhile, then call `wait.sh`, and call it again if it says the run is still going.
+Implement runs share the work tree, so several can go at once when their briefs name
+different files (the implementation, its tests, the documentation).
 
 | Exit | Meaning |
 |---|---|
@@ -82,8 +84,8 @@ part meanwhile, then call `wait.sh`, and call it again if it says the run is sti
   Try a check with `check.sh` before you put it in a brief.
 - **Git.** Commit or stash your own work before an implement run, so that
   `git diff` shows exactly what the subagent did and a bad run is easy to undo. It may not
-  be able to commit; do not ask it to. While it runs, leave the files named in its brief
-  alone.
+  be able to commit; do not ask it to. While runs are going, leave the files named in
+  their briefs alone.
 - **Review.** Use `git status --short --ignored`: a subagent can also write files that git
   ignores (`node_modules/.bin`, `.venv`, tool configuration). Until you have read the
   diff, run its code with `check.sh`, not directly.

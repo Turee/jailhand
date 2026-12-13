@@ -10,7 +10,8 @@
 # Each run has the directory .jailhand/NAME/ with brief.md (you write it), out.jsonl
 # (Freehand's events), err.txt and exit (the run's exit code, written at the end).
 # An explore run starts in .jailhand/NAME/work/, the only directory it can write besides
-# /tmp. One implement run at a time per work tree.
+# /tmp. Implement runs share the work tree: several may run at once when their briefs
+# name different files.
 #
 # Needs the one-time setup (the jailhand-setup skill). Prints "== NAME" and the outcome.
 #
@@ -50,7 +51,6 @@ fi
 
 name=$1
 run=$tree/.jailhand/$name
-lock=$tree/.jailhand/.lock
 live() { [ -s "$1" ] && kill -0 "$(awk '{print $NF}' "$1")" 2>/dev/null; }
 
 [ -s "$run/brief.md" ] || fail "no brief at .jailhand/$name/brief.md"
@@ -61,7 +61,6 @@ for v in JAILHAND_API_BASE JAILHAND_MODEL JAILHAND_API_KEY; do [ -n "${!v:-}" ] 
 if ! $explore && [ -z "${JAILHAND_DETACHED:-}" ]; then
   # Start the real run in its own session, so that it outlives the shell or harness that
   # called us (harnesses stop long background commands), and return.
-  live "$lock" && fail "another implement run is going in this work tree ($(awk '{print $1}' "$lock" 2>/dev/null))"
   rm -f "$run/exit" "$run/out.jsonl" "$run/err.txt" "$run/running"
   detach=; command -v setsid >/dev/null && detach=setsid
   JAILHAND_DETACHED=1 nohup $detach "$0" "$name" > "$run/run.log" 2>&1 < /dev/null &
@@ -77,17 +76,11 @@ if ! $explore && [ -z "${JAILHAND_DETACHED:-}" ]; then
   exit 2
 fi
 
-if ! $explore; then
-  live "$lock" || rm -f "$lock"                       # a lock whose owner is gone
-  ( set -o noclobber; echo "$name $$" > "$lock" ) 2>/dev/null ||
-    fail "another implement run is going in this work tree ($(awk '{print $1}' "$lock" 2>/dev/null))"
-fi
 child=
 finish() {
   [ -z "$child" ] || kill -TERM "$child" 2>/dev/null
   [ -z "$child" ] || wait "$child" 2>/dev/null
   rm -f "$run/running"
-  $explore || { [ "$(cat "$lock" 2>/dev/null)" = "$name $$" ] && rm -f "$lock"; }
 }
 trap finish EXIT
 trap 'echo 143 > "$run/exit"; exit 143' TERM INT HUP

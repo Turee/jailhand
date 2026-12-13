@@ -17,6 +17,7 @@ reads 21%.
 | 1 | 7239951 | 3.70 | 0.87 | 1.52 | 6.09 | 3/3 | 0 / 1 |
 | 2 | 1652d8c | 1.54 | 0.82 | 0.93 | 3.29 | 3/3 | 0 / 4 |
 | 3 | ecc0d52 | 1.70 | 0.85 | 0.81 | 3.36 | 3/3 | 0 / 5 |
+| 4 | b1b22d2 | 1.16 | 0.90 | 0.67 | 2.73 | 3/3 | 0 / 3 |
 
 ## Iteration 1: the short skill
 
@@ -73,3 +74,20 @@ large as writing.
 Seen: opa again needed `GOCACHE` set by hand in the brief (the Go build cache is under the
 read-only home); valibot tried to start a second implement run for documentation while
 the first was going and was refused by the lock; still no explore runs.
+
+## Iteration 4: say that reading is the next cost, point to explore
+
+Added a paragraph: once a subagent does the writing, what you read is the largest part of
+what is left; send explore runs for what the design needs and open only the lines they
+cite. The scripts also set `GOCACHE` to a directory under `/tmp`.
+
+Result: total 2.73, all three pass. Claude still ran no explore: it reads with its own
+`grep` and `sed`. Its new context did fall, from 155k to 119k tokens, so the paragraph may
+have made it read less, but this is one measurement and the totals of the same prompt
+differed by this much before. In opa Claude did not delegate at all this time and the
+run cost about the same (0.90) as with delegation (0.82, 0.85): on that task the
+change is small enough that delegation does not matter.
+
+Where Claude's output goes now (cliffy): about 4k tokens are visible (the brief 2.5k,
+commands, messages) out of 12k, so most of the rest is thinking. In valibot and opa Claude
+still writes the core itself (about 7k tokens of code each) and delegates tests.
