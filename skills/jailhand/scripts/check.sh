@@ -15,4 +15,7 @@ scrub_env
 sandbox_caches
 unset JAILHAND_API_KEY
 cmd=$(printf '%q ' "$@")
-exec srt -s "$conf/srt.json" -c "$cmd"
+dot_before "$PWD"
+srt -s "$conf/srt.json" -c "$cmd"; code=$?
+dot_clean "$PWD"
+exit "$code"

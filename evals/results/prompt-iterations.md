@@ -18,6 +18,7 @@ reads 21%.
 | 2 | 1652d8c | 1.54 | 0.82 | 0.93 | 3.29 | 3/3 | 0 / 4 |
 | 3 | ecc0d52 | 1.70 | 0.85 | 0.81 | 3.36 | 3/3 | 0 / 5 |
 | 4 | b1b22d2 | 1.16 | 0.90 | 0.67 | 2.73 | 3/3 | 0 / 3 |
+| 5 (reverted) | d64bfae | 2.80 (fail) | 0.77 | 0.81 | 4.38 | 2/3 | 0 / 4 |
 
 ## Iteration 1: the short skill
 
@@ -91,3 +92,23 @@ change is small enough that delegation does not matter.
 Where Claude's output goes now (cliffy): about 4k tokens are visible (the brief 2.5k,
 commands, messages) out of 12k, so most of the rest is thinking. In valibot and opa Claude
 still writes the core itself (about 7k tokens of code each) and delegates tests.
+
+## Iteration 5: several implement runs at once (reverted)
+
+Removed the one-at-a-time lock and said that implement runs can go in parallel when their
+briefs name different files. Result: valibot failed and cost 2.80; opa and cliffy as before.
+
+The failure is not in Claude's code. A program that the sandbox killed left a core file
+(`library/core.1002`) in the work tree, Claude committed it with the rest, and the
+grader's `git apply` stopped on the binary file, so none of the implementation was
+applied (0/10 new tests). An earlier run had left `core.543` in cliffy without harm. This
+is a defect of the scripts that would hit a real user too.
+
+The cost was also higher: Claude used both parallel runs (tests, docs) but spent 66 turns
+and 42 minutes, mostly on its own rework of the type design and on waiting. So the change
+did not lower the cost. Reverted: the lock and the iteration 4 text are back.
+
+Fixed in the scripts for iteration 6: core files are switched off for everything that
+runs in the sandbox (`ulimit -c 0`), and empty dot files that srt leaves in the work tree
+for denied paths that do not exist (`.envrc`, `.claude`) are removed after a run. Claude
+had noticed those placeholders in three runs and cleaned them by hand.
