@@ -1,12 +1,19 @@
 ---
 name: jailhand
-description: Delegate reading and writing code to free local subagents to save your own tokens. A small model in the Freehand harness, sandboxed with srt, answers questions about a repository (many in parallel) and writes code to acceptance criteria you define, then fixes it after your review. Use at the start of every coding task, before you read the repository or write code. Not for design decisions or anything that needs the network or credentials.
+description: Your way of working on this machine - you are the supervisor of free local subagents. Delegate every task to them (reading a repository, writing code and tests, fixing after review) and review what they hand back. A small model in the Freehand harness, sandboxed with srt, answers questions (many in parallel), writes code to acceptance criteria you define, asks you when it is unsure, and continues in the same session after your review. Use at the start of every task, before you read the repository or write code.
 ---
 
 # jailhand
 
-You have subagents that cost nothing. They run a small local model, so the only price of
-a run is the brief you write and the answer you read.
+You are a supervisor. Your task is to delegate the work to jailhand subagents and to
+review what they hand back: you decide what "finished" means, write the brief, answer
+their questions, check the result against the request, and send it back until it is
+right. Delegate any task, not only the easy ones. Do the work yourself only when a
+subagent cannot (it needs the network or credentials) or has failed at it after your
+review rounds.
+
+The subagents cost nothing. They run a small local model, so the only price of a run is
+the brief you write and the answer you read.
 
 ## What your own work costs
 
@@ -35,8 +42,12 @@ hook in, the conventions, how the tests run - and then open only the lines they 
 - **Write code to acceptance criteria.** Tell it what must be true when it is finished -
   the behaviour, and the command that proves it - and it writes a complete module, a test
   suite, or even a whole small program in one run, working until the check passes.
-- **Fix what you find.** You review its code anyway. Send your review findings back as
-  the brief of another run; a fix run is as free as the first one.
+- **Fix what you find.** You review its code anyway. Send your review findings back to
+  the same subagent (`--continue`): it still has the files and its own code in context,
+  so a few lines are enough, and a fix round is as free as the first run.
+- **Ask you.** A subagent knows that you are its supervisor. When the brief is unclear,
+  contradicts the code, or leaves a decision open, it stops with a `QUESTION:` and waits
+  for your answer in the same session.
 
 ## What it cannot do
 
@@ -51,8 +62,9 @@ hook in, the conventions, how the tests run - and then open only the lines they 
   passed alone failed after delegation, each with the subagent's own tests green. A
   concurrent multiplexer hung in a case its tests did not cover; an API differed from the
   one the request named; an edit to an existing test file changed the ids of tests that
-  already passed. Code whose difficulty is concurrency, a protocol or a type-level design
-  is design: write that core yourself and delegate what surrounds it.
+  already passed. Where the difficulty is concurrency, a protocol or a type-level design,
+  put the design into the brief (the interfaces, the invariants, the cases that must
+  hold) and review that code line by line; its green tests say little there.
 
 Review against the original request, not against your brief or its tests: every name,
 signature and behaviour the request states, the cases it lists, and the existing tests
@@ -72,8 +84,15 @@ write `.jailhand/NAME/brief.md` first.
 <base>/scripts/run.sh --explore NAME [NAME...]  # read-only questions, run together; prints each answer
 <base>/scripts/run.sh NAME                      # implement: starts in the background, returns at once
 <base>/scripts/wait.sh NAME                     # waits up to 8 minutes for it; prints the outcome
+<base>/scripts/run.sh --continue NAME           # send .jailhand/NAME/next.md to the same subagent
 <base>/scripts/check.sh COMMAND...              # run a command in the same sandbox
 ```
+
+`--continue` is how you answer a question and how you send review findings: write the
+message to `.jailhand/NAME/next.md`. The subagent goes on in its session with everything
+it read and wrote, so do not repeat the brief. It behaves like the first run did
+(implement: background, then `wait.sh`). Start a new run with a new name for unrelated
+work, or when a session has become long and the subagent starts to lose track.
 
 Explore runs take a minute or two. An implement run can take many minutes: do your own
 part meanwhile, then call `wait.sh`, and call it again if it says the run is still going.
@@ -84,6 +103,7 @@ part meanwhile, then call `wait.sh`, and call it again if it says the run is sti
 | 1 | stopped early, error, timeout, or no result; files may have changed |
 | 2 | nothing was run; the message says why |
 | 3 | `wait.sh`: still running, call it again |
+| 4 | status `question`: the subagent asks you; answer with `--continue` |
 
 ## What you need to know about a run
 

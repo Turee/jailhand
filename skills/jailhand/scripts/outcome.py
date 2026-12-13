@@ -8,7 +8,11 @@ Prints the status, the usage and the subagent's summary. The status comes from t
 `result` event, never from Freehand's exit code: Freehand also exits 0 when it stops on a
 turn limit, a cost limit or a refusal.
 
-Exit: 0 status done; 1 any other status, or no result event (the run was cut off).
+A run that ended `done` with a summary that starts with QUESTION: has status `question`:
+the subagent asks its supervisor and waits for `run.sh --continue NAME`.
+
+Exit: 0 status done; 1 any other status, or no result event (the run was cut off);
+4 status question.
 """
 import json
 import os
@@ -60,6 +64,13 @@ if result is None:
     sys.exit(1)
 
 status = result.get("status", "unknown")
+summary = (result.get("summary") or "(none)").strip()
+# A continued session ends with "replied" where a first run ends with "done".
+if status == "replied":
+    status = "done"
+question = status == "done" and summary.lstrip("*# ").upper().startswith("QUESTION")
+if question:
+    status = "question"
 usage = result.get("usage") or {}
 print(f"status: {status}")
 print(
@@ -69,7 +80,12 @@ print(
     )
 )
 print("summary:")
-print((result.get("summary") or "(none)").strip())
+print(summary)
+if question:
+    name = os.path.basename(os.path.abspath(run_dir))
+    print(f"\nThe subagent asks you and has stopped. Write the answer to .jailhand/{name}/next.md "
+          f"and run: run.sh --continue {name}")
+    sys.exit(4)
 if status != "done":
     print("\nThe subagent did not finish. Files may still have been changed.")
 sys.exit(0 if status == "done" else 1)

@@ -15,7 +15,7 @@ PYTHONPATH="$repo/evals/pier" pier run -p "${DEEPSWE:?}/tasks" "${include[@]}" \
   --agent-import-path jailhand_pier.agent:ClaudeCodeJailhand \
   --environment-import-path jailhand_pier.env:JailhandDockerEnvironment \
   -m "anthropic/${JAILHAND_EVAL_MODEL:-claude-opus-5-5}" --ak "reasoning_effort=${JAILHAND_EVAL_EFFORT:-medium}" \
-  --ak "append_system_prompt='Free jailhand subagents are available on this machine. Load the jailhand skill before you start a coding task.'" \
+  --ak "append_system_prompt='Free jailhand subagents are available on this machine. Always load the jailhand skill before you start a task and follow it: delegate the work to jailhand subagents and review what they hand back.'" \
   --ae 'CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN}' \
   --ae 'JAILHAND_API_BASE=${JAILHAND_API_BASE}' --ae 'JAILHAND_MODEL=${JAILHAND_MODEL}' \
   --ae 'JAILHAND_API_KEY=${JAILHAND_API_KEY}' \

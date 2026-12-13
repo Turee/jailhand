@@ -25,7 +25,13 @@ Installed by you, on the machine where the agent runs:
 ## Install
 
 Copy or link `skills/jailhand` and `skills/jailhand-setup` into `~/.claude/skills/` (or a
-project's `.claude/skills/`), then ask the agent to run the jailhand setup. Tell the agent
-in `CLAUDE.md` that the subagents exist, for example: "Free jailhand subagents are
-available on this machine. Load the jailhand skill before you start a coding task."
-Without such a line the agent rarely loads the skill by itself.
+project's `.claude/skills/`), then ask the agent to run the jailhand setup. The setup offers to
+add this line to `CLAUDE.md`; without it the agent rarely loads the skill by itself:
+
+> Free jailhand subagents are available on this machine. Always load the jailhand skill
+> before you start a task and follow it: delegate the work to jailhand subagents and
+> review what they hand back.
+
+`skills/jailhand/subagent/SKILL.md` is not a skill for the agent: `run.sh` gives it to
+every subagent. It states the subagent's role and that it can stop with a `QUESTION:` for
+its supervisor, who answers with `run.sh --continue NAME` in the same session.

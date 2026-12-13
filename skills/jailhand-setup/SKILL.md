@@ -132,7 +132,7 @@ srt -s ~/.config/jailhand/srt.json -c '
 ( cd sub && srt -s ~/.config/jailhand/srt.json -c 'echo x > ../up.txt' ) 2>/dev/null
 [ -e up.txt ] && echo "6 WRITE ABOVE START DIRECTORY: NOT BLOCKED" || echo "6 write above start directory: blocked"
 echo 'Create the file hello.txt containing the word hi, then stop.' > .jailhand/proof/brief.md
-<base>/scripts/run.sh proof | grep '^status'; echo "7 hello.txt: $(cat hello.txt 2>/dev/null)"
+<base>/scripts/run.sh proof >/dev/null; <base>/scripts/wait.sh proof | grep '^status'; echo "7 hello.txt: $(cat hello.txt 2>/dev/null)"
 ```
 
 Expected, exactly these seven lines and the status line:
@@ -153,5 +153,17 @@ anyone uses the `jailhand` skill, and report it to the user. If `srt` fails with
 permissions to create new namespace", the machine or container does not allow unprivileged
 namespaces; the sandbox cannot work there, and jailhand must not be used without it.
 
-Remove the proof directory afterwards. Report to the user: the tool versions, the endpoint
-host and model, the `denyRead` list, and the result lines.
+Remove the proof directory afterwards.
+
+## 6. The standing instruction
+
+An agent rarely loads the `jailhand` skill by itself. Offer to add this line to the
+user's `~/.claude/CLAUDE.md` (or to a project's `CLAUDE.md`, if the user wants jailhand
+in that project only), and add it only when the user agrees:
+
+```
+Free jailhand subagents are available on this machine. Always load the jailhand skill before you start a task and follow it: delegate the work to jailhand subagents and review what they hand back.
+```
+
+Report to the user: the tool versions, the endpoint host and model, the `denyRead` list,
+the result lines, and whether the line was added.

@@ -7,7 +7,7 @@
 # Waits at most JAILHAND_WAIT seconds (default 480, to stay under a harness's command
 # limit). A run that is still going then is reported as "running": call wait.sh again.
 # Exit: 0 every run ended with status done; 1 a run ended otherwise; 2 a name has no run
-#       directory; 3 a run is still going.
+#       directory; 3 a run is still going; 4 a run ended with a question for you.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "jailhand: $PWD is not in a git work tree" >&2; exit 2; }
@@ -27,6 +27,7 @@ for n in "$@"; do
     sleep 2
   done
   echo "== $n"
-  python3 "$here/outcome.py" "$n" || rc=1
+  python3 "$here/outcome.py" "$n"; o=$?
+  case "$o" in 0) ;; 4) [ "$rc" -eq 1 ] || rc=4 ;; *) rc=1 ;; esac
 done
 exit $rc
