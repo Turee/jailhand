@@ -119,3 +119,37 @@ had noticed those placeholders in three runs and cleaned them by hand.
 Result: total 2.96, all three pass; no core file or placeholder in any patch. Three
 measurements of the same wording about delegation (iterations 3, 4, 6) give 3.36, 2.73 and
 2.96: a mean of 3.02 against 6.77 for the baseline, 55% lower, with 9 of 9 trials passing.
+
+## Iteration 7: validation on the seven tasks the prompt was not tuned on
+
+The iteration 6 skill, unchanged, on the other seven tasks of the baseline.
+
+| Task | Baseline | With skill | Subagent runs |
+|---|---|---|---|
+| dateutil | 1.83, fail (66/67) | 1.35, pass | 1 |
+| kcp-go | 1.40, pass | 1.17, fail (2/30 new tests) | 1 |
+| kea | 2.21, fail (empty patch, harness) | 1.44, fail (11/12) | 2 |
+| onedump | 0.93, pass | 0.63, fail (15/82) | 1 |
+| skrub | 1.53, pass | 1.24, pass | 1 |
+| testem | 1.78, fail (88/90) | 1.39, fail (84/90) | 4 |
+| vulture | 1.09, pass | 0.69, fail (4 existing tests) | 1 |
+| total | 10.77, 4/7 | 7.91, 2/7 | |
+
+The cost is 27% lower, and quality is worse: three tasks that passed in the baseline
+fail, one that failed passes. All ten tasks together: baseline 17.54 USD and 7 passed,
+with the skill 10.87 USD (iteration 6 for the three loop tasks) and 5 passed.
+
+The three regressions, each with the subagent's own tests passing and Claude's review
+finding nothing:
+
+- kcp-go: the stream multiplexer hangs in a hidden priority test (timeout after 3
+  minutes). Claude had seen that the subagent's own priority test was broken, replaced
+  the test and went on.
+- onedump: the hidden tests of the new `encryption` package do not build against the
+  code. The package was written by the subagent from Claude's brief.
+- vulture: four existing parametrised tests are missing from the report: their ids
+  changed.
+
+So the result on the three loop tasks did not carry over. The prompt was tuned on tasks
+where delegation happened to be safe; one run per task also means that each single
+pass or fail can be chance, but three against one is the wrong direction.

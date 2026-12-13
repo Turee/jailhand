@@ -44,8 +44,19 @@ hook in, the conventions, how the tests run - and then open only the lines they 
   it fills every gap in a brief with a guess. Those decisions are yours.
 - **Know what you know.** It sees only its brief and the files. It does not see this
   conversation, and it does not read `CLAUDE.md` or `AGENTS.md`.
-- **Be trusted unchecked.** `done` is its claim. An answer is a map: check the cited lines
+- **Be trusted unchecked.** `done` is its claim, and its tests prove only what it
+  understood: it writes them to fit its code. An answer is a map: check the cited lines
   before you decide on them. Changed code is a pull request: review it.
+- **Get the subtle parts right.** Measured on seven tasks: three that the frontier model
+  passed alone failed after delegation, each with the subagent's own tests green. A
+  concurrent multiplexer hung in a case its tests did not cover; an API differed from the
+  one the request named; an edit to an existing test file changed the ids of tests that
+  already passed. Code whose difficulty is concurrency, a protocol or a type-level design
+  is design: write that core yourself and delegate what surrounds it.
+
+Review against the original request, not against your brief or its tests: every name,
+signature and behaviour the request states, the cases it lists, and the existing tests
+still passing unchanged.
 
 So you decide what "finished" means and it does the volume. A brief for code needs the
 acceptance criteria above all: what the code must do, and the check that passes when it
