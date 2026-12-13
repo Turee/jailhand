@@ -153,3 +153,21 @@ finding nothing:
 So the result on the three loop tasks did not carry over. The prompt was tuned on tasks
 where delegation happened to be safe; one run per task also means that each single
 pass or fail can be chance, but three against one is the wrong direction.
+
+## Iteration 8: say what failed after delegation, and what to review against
+
+Added to the skill, as measured facts: the three failures above; code whose difficulty is
+concurrency, a protocol or a type-level design is design, so write that core yourself;
+review against the original request (names, signatures, listed cases, existing tests
+unchanged), not against the brief or the subagent's tests. Run on the three regressed tasks.
+
+| Task | Baseline | Iteration 7 | Iteration 8 |
+|---|---|---|---|
+| kcp-go | 1.40, pass | 1.17, fail | 0.99, pass |
+| onedump | 0.93, pass | 0.63, fail | 0.73, pass |
+| vulture | 1.09, pass | 0.69, fail | 1.01, pass |
+| total | 3.42, 3/3 | 2.49, 0/3 | 2.73, 3/3 |
+
+All three pass again, 20% below the baseline. Claude now wrote the core itself in each
+run ("it's concurrency-heavy, so I'm not handing it to the subagent") and delegated the
+test suite, then checked the subagent's tests against the request.
