@@ -171,3 +171,43 @@ unchanged), not against the brief or the subagent's tests. Run on the three regr
 All three pass again, 20% below the baseline. Claude now wrote the core itself in each
 run ("it's concurrency-heavy, so I'm not handing it to the subagent") and delegated the
 test suite, then checked the subagent's tests against the request.
+
+## Iteration 9: the iteration 8 skill on the other seven tasks
+
+No change to the skill. With iteration 8 this gives one run of the final skill (commit
+18e11c1) on all ten tasks.
+
+| Task | Baseline | Final skill | Subagent runs |
+|---|---|---|---|
+| cliffy | 1.51, pass | 1.54, pass | 1 |
+| dateutil | 1.83, fail (66/67) | 0.90, fail (66/67) | 1 |
+| kcp-go | 1.40, pass | 0.99, pass | 1 |
+| kea | 2.21, fail (empty patch, harness) | 1.58, fail (11/12) | 1 |
+| onedump | 0.93, pass | 0.73, pass | 1 |
+| opa | 1.21, pass | 0.82, pass | 1 |
+| skrub | 1.53, pass | 0.99, pass | 1 |
+| testem | 1.78, fail (88/90) | 1.34, fail (89/90) | 3 |
+| valibot | 4.05, pass | 1.51, pass | 3 |
+| vulture | 1.09, pass | 1.01, pass | 1 |
+| total | 17.54, 7/10 | 11.41, 7/10 | |
+
+The same seven tasks pass as in the baseline, and the cost is 35% lower (17.54 -> 11.41
+USD list price). Agent time per task went up, from 9.7 to 17.4 minutes on average:
+Claude waits for the subagent (skrub 45 minutes, valibot 36).
+
+## What the nine iterations say
+
+- Claude does not delegate the main work until the skill states what its own work costs
+  (iteration 2). After that it delegates in every run.
+- Told only about cost, it delegates too much: cost fell by about half on the three loop
+  tasks, but on the seven other tasks three that passed alone failed (iteration 7).
+- Told also what failed and what to review against, it writes the hard core itself and
+  delegates tests and surrounding code: the baseline's passes are kept at 35% lower cost
+  (iterations 8 and 9).
+- It never used an explore run in 37 trials. Its own grep is cheaper for it than a brief.
+- Parallel implement runs did not lower the cost (iteration 5, reverted).
+
+Limits: one run per task and arm, so a single pass or fail can be chance, and totals of
+the same prompt on the same three tasks ranged from 2.73 to 3.36. The skill text now
+quotes failures from these same tasks, so the ten tasks are no longer a clean test of it;
+a fresh set of tasks is needed to confirm the 35%.
