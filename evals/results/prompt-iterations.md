@@ -19,6 +19,7 @@ reads 21%.
 | 3 | ecc0d52 | 1.70 | 0.85 | 0.81 | 3.36 | 3/3 | 0 / 5 |
 | 4 | b1b22d2 | 1.16 | 0.90 | 0.67 | 2.73 | 3/3 | 0 / 3 |
 | 5 (reverted) | d64bfae | 2.80 (fail) | 0.77 | 0.81 | 4.38 | 2/3 | 0 / 4 |
+| 6 | ebff841 | 1.40 | 0.73 | 0.83 | 2.96 | 3/3 | 0 / 7 |
 
 ## Iteration 1: the short skill
 
@@ -112,3 +113,9 @@ Fixed in the scripts for iteration 6: core files are switched off for everything
 runs in the sandbox (`ulimit -c 0`), and empty dot files that srt leaves in the work tree
 for denied paths that do not exist (`.envrc`, `.claude`) are removed after a run. Claude
 had noticed those placeholders in three runs and cleaned them by hand.
+
+## Iteration 6: the iteration 4 text again, with the core file fix
+
+Result: total 2.96, all three pass; no core file or placeholder in any patch. Three
+measurements of the same wording about delegation (iterations 3, 4, 6) give 3.36, 2.73 and
+2.96: a mean of 3.02 against 6.77 for the baseline, 55% lower, with 9 of 9 trials passing.
