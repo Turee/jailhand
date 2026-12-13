@@ -16,6 +16,7 @@ reads 21%.
 | baseline (no skill) | - | 4.05 | 1.21 | 1.51 | 6.77 | 3/3 | - |
 | 1 | 7239951 | 3.70 | 0.87 | 1.52 | 6.09 | 3/3 | 0 / 1 |
 | 2 | 1652d8c | 1.54 | 0.82 | 0.93 | 3.29 | 3/3 | 0 / 4 |
+| 3 | ecc0d52 | 1.70 | 0.85 | 0.81 | 3.36 | 3/3 | 0 / 5 |
 
 ## Iteration 1: the short skill
 
@@ -55,3 +56,20 @@ Problems seen:
   create `/tmp/claude`.
 - cliffy: a `core.543` file was left in the work tree by the subagent run.
 - Still no explore runs.
+
+## Iteration 3: detached implement runs (mechanics only)
+
+No change to the wording about what to delegate. `run.sh NAME` starts the run detached,
+`wait.sh` waits at most 8 minutes, the scripts create srt's temp directory.
+
+Result: total 3.36, all three pass. This repeats iteration 2 (3.29) within noise, so the
+saving of about half holds on a second measurement. The cliffy subagent ran to the end
+this time (76 model calls, 89k output tokens of its own) and was not stopped.
+
+Where Claude's remaining cost is, over the three tasks: output 64k tokens (1.28 USD),
+new context 155k tokens (1.24 USD), re-reads 4.2M tokens (0.84 USD). Reading is now as
+large as writing.
+
+Seen: opa again needed `GOCACHE` set by hand in the brief (the Go build cache is under the
+read-only home); valibot tried to start a second implement run for documentation while
+the first was going and was refused by the lock; still no explore runs.

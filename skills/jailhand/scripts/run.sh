@@ -94,7 +94,7 @@ trap 'echo 143 > "$run/exit"; exit 143' TERM INT HUP
 
 rm -f "$run/exit" "$run/out.jsonl" "$run/err.txt"
 echo $$ > "$run/running"
-mkdir -p /tmp/claude 2>/dev/null                      # srt points TMPDIR here
+sandbox_caches
 
 exclude=$(git rev-parse --git-path info/exclude)
 mkdir -p "$(dirname "$exclude")"

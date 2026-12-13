@@ -19,3 +19,10 @@ scrub_env() {
     unset "$v"
   done
 }
+
+# The home directory is read-only in the sandbox. Point caches that tools write on every
+# run at /tmp, so that a build does not fail on them.
+sandbox_caches() {
+  mkdir -p /tmp/claude /tmp/jailhand-cache 2>/dev/null   # srt points TMPDIR at /tmp/claude
+  export GOCACHE="${GOCACHE:-/tmp/jailhand-cache/go-build}"
+}

@@ -19,9 +19,13 @@ your cost splits like this:
 - **21% is re-reading your context**, once per turn.
 
 A subagent's reading and writing costs you none of that. So the saving is in the main
-work, not in extras: have a subagent write the implementation and its tests, and ask a
-subagent instead of opening files. Delegating only documentation or extra tests while you
-write the feature yourself saves nothing.
+work, not in extras: have a subagent write the implementation and its tests. Delegating
+only documentation or extra tests while you write the feature yourself saves nothing.
+
+Once a subagent does the writing, what you read is the largest part of what is left. An
+explore answer is a small fraction of the files behind it. Before you open files to design
+a change, send explore runs for what the design needs - the signatures involved, where to
+hook in, the conventions, how the tests run - and then open only the lines they cite.
 
 ## What the small model can do
 
