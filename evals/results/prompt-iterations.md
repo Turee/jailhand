@@ -240,3 +240,33 @@ time, onedump fails again as in iteration 7 (the hidden `encryption` tests do no
 against the subagent's package), kea and testem fail as in every run. No subagent asked a
 question, and no explore run was used. Four of ten trials continued a session for review
 findings.
+
+## Run 11: Sonnet 5.5 at xhigh effort, alone and with jailhand (2026-12-15)
+
+`claude-sonnet-5-5`, `xhigh`, Claude Code 2.1.347, one run per task, 3-hour limit, two
+trials at a time per arm. The skill is the shortened version with `subagent/ROLE.md`,
+run from the work tree on top of `aa62d97` before it was committed.
+
+| Task | Sonnet alone | Min | Sonnet + jailhand | Min |
+|---|---|---|---|---|
+| cliffy | $2.39 pass | 12 | $1.09 pass | 13 |
+| dateutil | $2.94 fail 65/67 | 16 | $0.66 fail 66/67 (rerun) | 10 |
+| kcp-go | $3.44 pass (rerun) | 34 | $0.82 pass (rerun) | 40 |
+| kea | $4.53 fail 11/12 (rerun) | 33 | $1.72 fail 11/12 (rerun) | 41 |
+| onedump | $1.47 fail 15/82 | 10 | $0.58 pass (rerun) | 15 |
+| opa | $1.17 pass | 15 | $0.56 pass | 11 |
+| skrub | $2.29 pass | 18 | $0.73 pass | 35 |
+| valibot | $4.46 pass | 29 | $1.19 pass | 29 |
+| vulture | $2.56 fail, 4 existing tests | 16 | $0.88 pass | 15 |
+| **Nine tasks** | **$25.25, 5/9** | 20 mean | **$8.23, 7/9** | 23 mean |
+| testem | $2.99 fail 84/90 (rerun) | 19 | not completed | |
+
+With jailhand the nine tasks cost 67% less and two more pass (onedump, vulture).
+
+"Rerun": the account's usage limit cut the first trial, so it was replaced. The cut
+onedump trial with jailhand had already passed 82/82. The testem rerun with jailhand was
+stopped when the operator ended the bench.
+
+On the same nine tasks: Opus medium alone $15.76, 7/9; Opus medium with the run 10 skill
+$7.19, 7/9. Those runs used an older Claude Code, and run 10 a longer skill, so they do
+not isolate the model.
