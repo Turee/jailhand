@@ -16,6 +16,7 @@ Exit: 0 status done; 1 any other status, or no result event (the run was cut off
 """
 import json
 import os
+import re
 import sys
 
 arg = sys.argv[1] if len(sys.argv) > 1 else "task"
@@ -68,7 +69,7 @@ summary = (result.get("summary") or "(none)").strip()
 # A continued session ends with "replied" where a first run ends with "done".
 if status == "replied":
     status = "done"
-question = status == "done" and summary.lstrip("*# ").upper().startswith("QUESTION")
+question = status == "done" and bool(re.match(r"^[*#\s]*QUESTION[*#\s]*:", summary, re.IGNORECASE))
 if question:
     status = "question"
 usage = result.get("usage") or {}

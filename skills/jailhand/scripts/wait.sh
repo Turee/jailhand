@@ -23,7 +23,7 @@ for n in "$@"; do
   while [ ! -e "$d/exit" ]; do
     if [ -s "$d/running" ] && kill -0 "$(cat "$d/running")" 2>/dev/null; then quiet=0; else quiet=$((quiet + 1)); fi
     [ "$quiet" -lt 5 ] || break                       # no live run.sh for 10 seconds
-    [ "$(date +%s)" -lt "$deadline" ] || { echo "== $n"; echo "status: running (still going; call wait.sh $n again)"; [ "$rc" -eq 1 ] || rc=3; continue 2; }
+    [ "$(date +%s)" -lt "$deadline" ] || { echo "== $n"; echo "status: running (still going; call wait.sh $n again)"; [ "$rc" -eq 0 ] && rc=3; continue 2; }
     sleep 2
   done
   echo "== $n"

@@ -17,17 +17,21 @@ Do the steps in order. Stop and tell the user when a step needs them.
 ## 1. Tools
 
 ```bash
-for t in srt freehand bwrap socat rg timeout python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
+for t in srt freehand python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
+(command -v timeout >/dev/null || command -v gtimeout >/dev/null) && echo "ok: timeout" || echo "MISSING: timeout/gtimeout"
+if [ "$(uname -s)" = Linux ]; then
+  for t in bwrap socat rg; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
+fi
 srt --version; freehand --version
 ```
 
-All must be present. They are the user's to install; offer the commands and install only
-when the user agrees:
+All checked tools must be present. They are the user's to install; offer the commands and
+install only when the user agrees:
 
 - `freehand`: `pip install freehand-ai` (or `uv tool install freehand-ai`)
 - `srt`: `npm install -g @anthropic-ai/sandbox-runtime` (version 0.0.83 or newer)
-- `bwrap`, `socat`, `rg`: the system's packages `bubblewrap`, `socat` and `ripgrep` (`srt` needs all three on Linux)
-- `timeout`: coreutils (on macOS: `brew install coreutils`)
+- `bwrap`, `socat`, `rg` (Linux only): the system's packages `bubblewrap`, `socat` and `ripgrep` (`srt` needs all three on Linux)
+- `timeout`: coreutils (on macOS: `brew install coreutils`, which provides `gtimeout`—detected automatically)
 
 ## 2. Endpoint
 
@@ -52,8 +56,9 @@ chmod 700 ~/.config/jailhand && chmod 600 ~/.config/jailhand/env
   curl -sS -m 15 -o /dev/null -w 'endpoint: HTTP %{http_code}\n' -H "Authorization: Bearer $JAILHAND_API_KEY" "$JAILHAND_API_BASE/models" )
 ```
 
-`HTTP 200` is expected. The key should be one that reaches only this endpoint: the jailed
-subagent can see it.
+`HTTP 200` is expected. The key should be scoped strictly to this endpoint: although the
+`~/.config/jailhand/env` file is hidden via `denyRead`, `$JAILHAND_API_KEY` is passed in
+the sandbox environment so Freehand can call the model.
 
 ## 3. Paths that hold secrets
 
@@ -63,8 +68,8 @@ the work directory and `/tmp`. It could still copy a secret it reads into the wo
 path that holds a secret goes into `denyRead`.
 
 Start from this list, then look for more on this machine and ask the user what else holds
-secrets (key files, `.env` files outside work trees, cloud, registry and VPN credentials,
-password stores, browser profiles):
+secrets—including both host paths (cloud, registry, and VPN credentials, password stores,
+browser profiles) and work-tree secret files (`.env`, `.env.*`, key/certificate files):
 
 ```bash
 ls -d ~/.ssh ~/.gnupg ~/.aws ~/.azure ~/.kube ~/.netrc ~/.npmrc ~/.pypirc ~/.pgpass ~/.vault-token \
@@ -95,7 +100,8 @@ to it; the default alone is not enough for a machine with other secrets.
       "~/.config/gcloud", "~/.config/op", "~/.config/rclone", "~/.config/sops", "~/.terraform.d",
       "~/.password-store", "~/.local/share/keyrings", "~/.mozilla", "~/.config/google-chrome",
       "~/.claude/.credentials.json", "~/.claude.json", "~/.claude/projects", "~/.claude/history.jsonl",
-      "~/.codex", "~/.freehand", "~/.bash_history", "~/.zsh_history", "~/.config/jailhand/env"
+      "~/.codex", "~/.freehand", "~/.bash_history", "~/.zsh_history", "~/.config/jailhand/env",
+      ".env", ".env.*"
     ],
     "allowWrite": [".", "/tmp"],
     "denyWrite": [".git/hooks", ".git/config", ".git/modules", ".claude", ".husky", ".envrc"]
@@ -117,10 +123,11 @@ to it; the default alone is not enough for a machine with other secrets.
 ## 5. Prove it
 
 Run this from a directory under your home directory (not under `/tmp`, which the sandbox
-may write anyway). `<base>` is the base directory of the `jailhand` skill.
+may write anyway). `<base>` is the `jailhand` skill's directory (typically
+`<this-skill-dir>/../jailhand`).
 
 ```bash
-d=$(mktemp -d "$HOME/jailhand-proof.XXXXXX") && cd "$d" && git init -q . && mkdir -p sub .jailhand/proof && ( set -a; . ~/.config/jailhand/env; set +a
+d=$(mktemp -d "$HOME/jailhand-proof.XXXXXX") && cd "$d" && git init -q . && mkdir -p sub .jailhand/proof /tmp/claude && ( set -a; . ~/.config/jailhand/env; set +a
 srt -s ~/.config/jailhand/srt.json -c '
   echo ok > inside.txt && echo "1 write in work dir: ok"
   (echo x > "$HOME/jailhand-escape.txt") 2>/dev/null
@@ -132,7 +139,7 @@ srt -s ~/.config/jailhand/srt.json -c '
 ( cd sub && srt -s ~/.config/jailhand/srt.json -c 'echo x > ../up.txt' ) 2>/dev/null
 [ -e up.txt ] && echo "6 WRITE ABOVE START DIRECTORY: NOT BLOCKED" || echo "6 write above start directory: blocked"
 echo 'Create the file hello.txt containing the word hi, then stop.' > .jailhand/proof/brief.md
-<base>/scripts/run.sh proof >/dev/null; <base>/scripts/wait.sh proof | grep '^status'; echo "7 hello.txt: $(cat hello.txt 2>/dev/null)"
+<base>/scripts/run.sh proof >/dev/null && <base>/scripts/wait.sh proof | grep -m1 '^status:'; echo "7 hello.txt: $(cat hello.txt 2>/dev/null)"
 ```
 
 Expected, exactly these seven lines and the status line:

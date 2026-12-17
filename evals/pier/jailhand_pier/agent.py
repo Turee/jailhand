@@ -58,7 +58,8 @@ def _setup_install() -> str:
         "network": {"allowedDomains": [host], "deniedDomains": []},
         "filesystem": {
             "denyRead": ["~/.ssh", "~/.gnupg", "~/.aws", "~/.netrc", "~/.npmrc", "~/.pypirc",
-                         "~/.config/gh", "~/.claude/.credentials.json", "~/.claude.json"],
+                         "~/.config/gh", "~/.claude/.credentials.json", "~/.claude.json",
+                         "~/.claude/projects", "~/.claude/history.jsonl", "~/.config/jailhand/env"],
             "allowWrite": [".", "/tmp"],
             "denyWrite": [".git/hooks", ".git/config", ".git/modules", ".claude", ".husky", ".envrc"],
         },
