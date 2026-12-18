@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run Freehand on a brief inside the srt sandbox. Start it anywhere in the git work tree.
+# Run a coding harness (Freehand, pi, ...) on a brief inside the srt sandbox. Start it anywhere in the git work tree.
 #
 #   run.sh NAME                       implement: the subagent may change the work tree.
 #                                     Starts the run detached and returns at once;
@@ -13,7 +13,7 @@
 #                                     (implement: detached; explore: waits).
 #
 # Each run has the directory .jailhand/NAME/ with brief.md (you write it), out.jsonl
-# (Freehand's events of the last run or continuation), err.txt and exit (the exit code,
+# (the harness's events of the last run or continuation), err.txt and exit (the exit code,
 # written at the end). Every first run prepends ../subagent/ROLE.md to the prompt.
 # An explore run starts in .jailhand/NAME/work/, the only directory it can write besides
 # /tmp. One implement run at a time per work tree.
@@ -24,6 +24,8 @@
 #       explore (including --continue): 0 all done; 4 question; 1 error/timeout/incomplete;
 #                                       2 nothing was run (single run).
 # Time limit: JAILHAND_TIMEOUT seconds; default 1800 for implement, 480 for explore.
+# Harness: JAILHAND_HARNESS in ~/.config/jailhand/env names an adapter in harness/
+#          (freehand, pi); default freehand. A continued run keeps the harness it started with.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/lib.sh"
@@ -40,7 +42,7 @@ for n in "$@"; do
 done
 $explore || [ $# -eq 1 ] || fail "an implement run takes one NAME; only --explore takes several"
 
-need_setup freehand
+need_setup
 tree=$(git rev-parse --show-toplevel 2>/dev/null) || fail "$PWD is not in a git work tree"
 cd "$tree"
 
@@ -76,15 +78,22 @@ live() { [ -s "$1" ] && kill -0 "$(awk '{print $NF}' "$1")" 2>/dev/null; }
 
 [ -s "$role_file" ] || fail "missing subagent role file at $role_file"
 [ -s "$run/brief.md" ] || fail "no brief at .jailhand/$name/brief.md"
+set -a; . "$conf/env"; set +a
+for v in JAILHAND_API_BASE JAILHAND_MODEL JAILHAND_API_KEY; do [ -n "${!v:-}" ] || fail "$v is missing in $conf/env"; done
+# The harness adapter. A continued run uses the harness that holds its session.
+harness=${JAILHAND_HARNESS:-freehand}
+[ -z "$cont" ] || harness=$(cat "$run/harness" 2>/dev/null || echo freehand)
+case "$harness" in *[!a-z0-9_-]*|"") fail "bad harness name '$harness'" ;; esac
+[ -f "$here/harness/$harness.sh" ] || fail "unknown harness '$harness' (adapters: $(cd "$here/harness" && ls *.sh | sed 's/\.sh$//' | tr '\n' ' '))"
+. "$here/harness/$harness.sh"
+command -v "$harness_bin" >/dev/null || fail "$harness_bin is not on PATH"
 if [ -n "$cont" ]; then
   [ "$(cat "$run/kind" 2>/dev/null)" = explore ] && explore=true
-  if $explore; then sessions=$run/work/.home/sessions; else sessions=$run/home/sessions; fi
-  [ -n "$(ls -A "$sessions" 2>/dev/null)" ] || fail "run '$name' has no session to continue; start it with run.sh first"
+  if $explore; then sessions=$run/work/.home; else sessions=$run/home; fi
+  harness_has_session "$sessions" || fail "run '$name' has no session to continue; start it with run.sh first"
   [ -s "$run/next.md" ] || fail "no message at .jailhand/$name/next.md"
 fi
 live "$run/running" && fail "run '$name' is already going"
-set -a; . "$conf/env"; set +a
-for v in JAILHAND_API_BASE JAILHAND_MODEL JAILHAND_API_KEY; do [ -n "${!v:-}" ] || fail "$v is missing in $conf/env"; done
 
 if ! $explore && [ -z "${JAILHAND_DETACHED:-}" ]; then
   # Start the real run in its own session, so that it outlives the shell or harness that
@@ -126,6 +135,7 @@ trap 'echo 143 > "$run/exit"; exit 143' TERM INT HUP
 rm -f "$run/exit" "$run/out.jsonl" "$run/err.txt"
 echo $$ > "$run/running"
 $explore && echo explore > "$run/kind" || echo implement > "$run/kind"
+echo "$harness" > "$run/harness"
 sandbox_caches
 
 exclude=$(git rev-parse --git-path info/exclude)
@@ -150,10 +160,11 @@ fi
 mkdir -p "$cwd" "$home"
 dot_before "$cwd"
 scrub_env
-export FREEHAND_HOME="$home" JAILHAND_PROMPT="$run/prompt.md" JAILHAND_CONTINUE="${cont:+-c}"
+harness_prepare "$home" || fail "the $harness adapter could not prepare $home"
+export JAILHAND_PROMPT="$run/prompt.md" JAILHAND_CONTINUE="${cont:+1}"
 
 ( cd "$cwd" && exec "$TIMEOUT_BIN" -k 10 "$limit" \
-  srt -s "$conf/srt.json" -c 'freehand --provider openai-chat --api-base "$JAILHAND_API_BASE" --model "$JAILHAND_MODEL" --api-key-env JAILHAND_API_KEY $JAILHAND_CONTINUE -p - --json < "$JAILHAND_PROMPT"' \
+  srt -s "$conf/srt.json" -c "$harness_cmd" \
   > "$run/out.jsonl" 2> "$run/err.txt" ) &
 child=$!
 wait "$child"; code=$?
