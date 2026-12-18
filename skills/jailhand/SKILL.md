@@ -1,6 +1,6 @@
 ---
 name: jailhand
-description: Supervise free local sandboxed subagents (Freehand + srt) to do the coding, testing, and fixes while you design, specify, and review. Load at the start of every task before reading the repo or writing code.
+description: Supervise free local sandboxed subagents (a coding harness such as Freehand or pi, jailed with srt) to do the coding, testing, and fixes while you design, specify, and review. Load at the start of every task before reading the repo or writing code.
 ---
 
 # jailhand
@@ -43,4 +43,4 @@ Exit codes for `run.sh` and `wait.sh` (`check.sh` returns the wrapped command's 
 
 - **Sandbox:** Writes only `.` (explore: scratch dir) and `/tmp`; everything else is read-only, network is off, and `denyWrite` blocks paths like `.git/hooks`, `.git/config`, `.claude`, `.husky`, `.envrc`. Test verification commands from the repo root with `check.sh` first (wrap shell operators in `sh -c '...'`).
 - **Git & hygiene:** Commit or stash your edits *before* creating `.jailhand/NAME/brief.md` (`.jailhand/` is added to `.git/info/exclude` on first `run.sh`). Do not ask the subagent to commit, and do not edit the work tree while an implement run is active. Run its code via `check.sh` until you have read the diff and any new/ignored files.
-- **Invocation:** Never invoke `freehand` directly; always use these scripts.
+- **Invocation:** Never invoke the subagent's harness (`freehand`, `pi`) directly; always use these scripts.

@@ -1,6 +1,6 @@
 ---
 name: jailhand-setup
-description: One-time setup of jailhand on a machine - check that srt, Freehand, bubblewrap and socat are installed, record the small model's endpoint, write the sandbox settings (network allowlist, write limits, denied reads for paths that hold secrets) and prove the sandbox with a test run. Use when the user asks to set up or repair jailhand, or when the jailhand skill reports that `~/.config/jailhand/srt.json` or `~/.config/jailhand/env` is missing.
+description: One-time setup of jailhand on a machine - check that srt, the subagent's harness (Freehand or pi), bubblewrap and socat are installed, record the small model's endpoint, write the sandbox settings (network allowlist, write limits, denied reads for paths that hold secrets) and prove the sandbox with a test run. Use when the user asks to set up or repair jailhand, or when the jailhand skill reports that `~/.config/jailhand/srt.json` or `~/.config/jailhand/env` is missing.
 ---
 
 # jailhand setup
@@ -17,18 +17,24 @@ Do the steps in order. Stop and tell the user when a step needs them.
 ## 1. Tools
 
 ```bash
-for t in srt freehand python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
+harness=freehand   # or: pi
+for t in srt "$harness" python3 git curl; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
 (command -v timeout >/dev/null || command -v gtimeout >/dev/null) && echo "ok: timeout" || echo "MISSING: timeout/gtimeout"
 if [ "$(uname -s)" = Linux ]; then
   for t in bwrap socat rg; do command -v "$t" >/dev/null && echo "ok: $t" || echo "MISSING: $t"; done
 fi
-srt --version; freehand --version
+srt --version; "$harness" --version
 ```
+
+The harness is the program that runs the small model as an agent. Ask the user which one
+they use: `freehand` (the default) or `pi`. Another harness needs an adapter first:
+`scripts/harness/README.md` in the `jailhand` skill.
 
 All checked tools must be present. They are the user's to install; offer the commands and
 install only when the user agrees:
 
 - `freehand`: `pip install freehand-ai` (or `uv tool install freehand-ai`)
+- `pi`: see https://pi.dev (the pi coding agent); only when the user chose it
 - `srt`: `npm install -g @anthropic-ai/sandbox-runtime` (version 0.0.83 or newer)
 - `bwrap`, `socat`, `rg` (Linux only): the system's packages `bubblewrap`, `socat` and `ripgrep` (`srt` needs all three on Linux)
 - `timeout`: coreutils (on macOS: `brew install coreutils`, which provides `gtimeout`—detected automatically)
@@ -49,6 +55,10 @@ JAILHAND_MODEL=model-name
 JAILHAND_API_KEY=...
 ```
 
+For a harness other than Freehand, add `JAILHAND_HARNESS=pi`. With pi, also add
+`JAILHAND_CONTEXT_WINDOW=<tokens>` when the model's context is not 128000 tokens (pi
+assumes that size and compacts the session by it).
+
 ```bash
 chmod 700 ~/.config/jailhand && chmod 600 ~/.config/jailhand/env
 ( set -a; . ~/.config/jailhand/env; set +a
@@ -58,7 +68,7 @@ chmod 700 ~/.config/jailhand && chmod 600 ~/.config/jailhand/env
 
 `HTTP 200` is expected. The key should be scoped strictly to this endpoint: although the
 `~/.config/jailhand/env` file is hidden via `denyRead`, `$JAILHAND_API_KEY` is passed in
-the sandbox environment so Freehand can call the model.
+the sandbox environment so the harness can call the model.
 
 ## 3. Paths that hold secrets
 
@@ -77,7 +87,7 @@ ls -d ~/.ssh ~/.gnupg ~/.aws ~/.azure ~/.kube ~/.netrc ~/.npmrc ~/.pypirc ~/.pgp
   ~/.config/gh ~/.config/glab-cli ~/.config/gcloud ~/.config/op ~/.config/rclone ~/.config/sops \
   ~/.terraform.d ~/.password-store ~/.local/share/keyrings ~/.mozilla ~/.config/google-chrome \
   ~/.claude/.credentials.json ~/.claude.json ~/.claude/projects ~/.claude/history.jsonl ~/.codex \
-  ~/.freehand ~/.bash_history ~/.zsh_history ~/.config/jailhand/env 2>/dev/null
+  ~/.freehand ~/.pi ~/.bash_history ~/.zsh_history ~/.config/jailhand/env 2>/dev/null
 ```
 
 Do not deny whole trees that tools live in (`~/.local`, `~/.cargo`, `~/.nix-profile`, the
@@ -100,7 +110,7 @@ to it; the default alone is not enough for a machine with other secrets.
       "~/.config/gcloud", "~/.config/op", "~/.config/rclone", "~/.config/sops", "~/.terraform.d",
       "~/.password-store", "~/.local/share/keyrings", "~/.mozilla", "~/.config/google-chrome",
       "~/.claude/.credentials.json", "~/.claude.json", "~/.claude/projects", "~/.claude/history.jsonl",
-      "~/.codex", "~/.freehand", "~/.bash_history", "~/.zsh_history", "~/.config/jailhand/env",
+      "~/.codex", "~/.freehand", "~/.pi", "~/.bash_history", "~/.zsh_history", "~/.config/jailhand/env",
       ".env", ".env.*"
     ],
     "allowWrite": [".", "/tmp"],
@@ -172,5 +182,5 @@ in that project only), and add it only when the user agrees:
 Free jailhand subagents are available on this machine. Always load the jailhand skill before you start a task and follow it: delegate the work to jailhand subagents and review what they hand back.
 ```
 
-Report to the user: the tool versions, the endpoint host and model, the `denyRead` list,
+Report to the user: the tool versions, the harness, the endpoint host and model, the `denyRead` list,
 the result lines, and whether the line was added.
